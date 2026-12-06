@@ -1,0 +1,2074 @@
+---
+title: Data cleaning - listing
+jupyter: python3
+---
+```{python}
+#| label: setup
+#| output: false
+
+import spacy
+from langdetect import detect
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sentence_transformers import SentenceTransformer
+from sklearn.metrics.pairwise import cosine_similarity
+
+project_root = Path.cwd().resolve().parent
+data_path = project_root / "data" / "raw"
+```
+
+
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563756174, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+df_listing = pd.read_csv(data_path / "listings.csv")
+```
+
+##Initial observations on the data
+
+Note: we made the hypothesis that airbnbs owners and clients registered the right information (no mistakes when they set the price, the list of amenities or the neighbourhood)
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563759731, user_tz: -60, elapsed: 67, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 568}
+df_listing.head()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563760830, user_tz: -60, elapsed: 32, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 659}
+# Existing columns
+display(df_listing.columns)
+display(df_listing.shape)
+print ('unique IDs, i.e. the number of Airbnbs')
+display(df_listing['id'].nunique())
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563761700, user_tz: -60, elapsed: 82, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 523}
+# Number of check-ins per month (note that prices are fixed for these dates)
+df_listing.groupby(pd.to_datetime(df_listing['price_quote_checkin_date']).dt.to_period('M')).size().sort_index()
+```
+
+##Selecting the variables to be analysed
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563762531, user_tz: -60, elapsed: 124, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 572}
+# The data frame df_lsiting_essentials is the df with only the needed columns
+df_listing_essentials =df_listing[['id',
+                   'hosts_time_as_host_years',
+                   'hosts_time_as_host_months',
+                   'host_is_superhost',
+                   'neighbourhood_cleansed',
+                   'latitude',
+                   'longitude',
+                   'room_type',
+                   'accommodates',
+                   'bathrooms',
+                   'bedrooms',
+                   'beds',
+                   'amenities',
+                   'price',
+                   'price_quote_checkin_date',
+                   'price_quote_checkout_date',
+                   'number_of_reviews',
+                   'review_scores_rating',
+                   'review_scores_accuracy',
+                   'review_scores_cleanliness',
+                   'review_scores_checkin',
+                   'review_scores_communication',
+                   'review_scores_location',
+                   'review_scores_value']]
+display (df_listing_essentials.info())
+```
+
+##Data cleaning
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563763049, user_tz: -60, elapsed: 59, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 146}
+df_listing_essentials[["hosts_time_as_host_years", "hosts_time_as_host_months"]].isna().sum()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563763446, user_tz: -60, elapsed: 39, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Merging the host_time variables
+df_listing_essentials = df_listing_essentials.copy()
+df_listing_essentials["hosts_time_as_host_months"] += df_listing_essentials["hosts_time_as_host_years"] * 12
+df_listing_essentials.drop(columns=["hosts_time_as_host_years"], inplace=True)
+```
+
+For the price, we want to clean the column so numerical and NaN values remain
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563764282, user_tz: -60, elapsed: 88, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Cleaning up the 'price' column: removing the $ sign and spaces
+df_listing_essentials['price'] = df_listing_essentials['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False)
+
+# Conversion to float (non-numeric values will be converted to NaN)
+df_listing_essentials['price'] = pd.to_numeric(df_listing_essentials['price'], errors='coerce')
+```
+
+We noticed as we were working on the EDA that we would need to create a variable price per person, as it will make the comparison easier
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563764943, user_tz: -60, elapsed: 4, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# New column for the price per person per night
+position = df_listing_essentials.columns.get_loc("price") + 1
+df_listing_essentials.insert(position, "price_per_person", (df_listing_essentials["price"] / df_listing_essentials["accommodates"]).round(2))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563765412, user_tz: -60, elapsed: 13, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# New columns for the log of the price and the price per person per night
+df_listing_essentials.insert(position, "log_price", (np.log(df_listing_essentials['price']).round(4)))
+
+position2 = df_listing_essentials.columns.get_loc("price_per_person") + 1
+df_listing_essentials.insert(position2, "log_price_per_person", (np.log(df_listing_essentials['price_per_person']).round(4)))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563765738, user_tz: -60, elapsed: 31, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Converting the variable 'host_is_superhost' to boolean
+df_listing_essentials['host_is_superhost'] = df_listing_essentials['host_is_superhost'].map({'t': True, 'f': False})
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563766036, user_tz: -60, elapsed: 21, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Converting the variable 'neigbourhood_cleansed' to category
+df_listing_essentials['neighbourhood_cleansed'] = df_listing_essentials['neighbourhood_cleansed'].astype('category')
+# List of municipalities
+ncat = df_listing_essentials['neighbourhood_cleansed'].cat.categories
+print(ncat)
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563766356, user_tz: -60, elapsed: 13, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Converting date variables to datetime
+df_listing_essentials['price_quote_checkin_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkin_date'])
+df_listing_essentials['price_quote_checkout_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkout_date'])
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563766689, user_tz: -60, elapsed: 21, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# We will need the duration of the stay in the EDA as a new variable
+position3 = df_listing_essentials.columns.get_loc("price_quote_checkout_date") + 1
+
+df_listing_essentials.insert(position3, "quote_nights", (df_listing_essentials['price_quote_checkout_date'] - df_listing_essentials['price_quote_checkin_date']).dt.days)
+df_listing_essentials.insert(position3, "stay_type", (pd.cut(df_listing_essentials['quote_nights'], bins=[0, 3, 6, 27, 10000], labels=['1-3 nights', '4-6 nights', '7-27 nights', '28+ nights'])))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563767001, user_tz: -60, elapsed: 9, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Amenities à discuter
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563767296, user_tz: -60, elapsed: 31, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Converting the variable 'room_type' to category
+df_listing_essentials['room_type'] = df_listing_essentials['room_type'].astype('category')
+# List of room types
+rcat = df_listing_essentials['room_type'].cat.categories
+print(rcat)
+```
+
+Selection of the relevant observations (the ones from March to April)
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563768278, user_tz: -60, elapsed: 388, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Filtering to retain only April 2026 and non-zero prices
+df_listing_essentials_a26 = df_listing_essentials.copy()
+condition_date = (df_listing_essentials_a26['price_quote_checkout_date'].dt.year == 2026) & (df_listing_essentials_a26['price_quote_checkout_date'].dt.month <= 4)
+condition_prix = df_listing_essentials_a26['price'].notna() & (df_listing_essentials_a26['price'] > 0)
+
+df_listing_cleaned = df_listing_essentials_a26[condition_date & condition_prix].copy()
+
+# Number of observations
+print(f"Number of obervations in df_listing_cleaned : {len(df_listing_cleaned)}")
+
+# Displaying observations and variables
+# Report - Table 1
+pd.set_option("display.max_columns", None)
+display(df_listing_cleaned.head())
+display (df_listing_cleaned.info())
+```
+
+# **EDA**
+
+## EDA - Focus on price
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563771646, user_tz: -60, elapsed: 2681, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+df_EDA = df_listing_cleaned.copy()
+display(df_EDA['price'].describe(percentiles=[.01, .05, .25, .5, .75, .95, .99]).round(1))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+sns.histplot(df_EDA['price'], bins=50, ax=axes[0])
+axes[0].set_title("Nightly price")
+sns.histplot(df_EDA['log_price'], bins=50, ax=axes[1])
+axes[1].set_title("Log of nightly price")
+plt.tight_layout()
+axes[0].set(xlabel='Price per night (CHF)', ylabel='Number of listings')
+axes[1].set(xlabel='log(price in CHF)', ylabel='Number of listings')
+plt.show()
+
+display(df_EDA.sort_values('price', ascending=False)[['id', 'price', 'room_type', 'accommodates', 'bedrooms']].head(10))
+```
+
+**Observations.** Le prix médian est de 148 par nuit, et la moitié des logements coûtent entre 110 et 211. La moyenne (218) est bien plus élevée que la médiane à cause de quelques logements extrêmement chers : 99 % des logements coûtent moins de 1 045, mais le maximum atteint 15 977. L'histogramme des prix bruts est écrasé vers la gauche, alors que celui du logarithme du prix ressemble à une courbe en cloche.
+
+Parmi les logements les plus chers, certains prix sont très éloignés du reste du marché : 15 977 par nuit pour 8 personnes, ou 5 726 par nuit pour un appartement de 2 personnes avec une chambre. D'autres, entre 2 000 et 4 000 pour 4 à 11 personnes, peuvent être de vrais logements de luxe. Une vérification sur Airbnb (voir ci-dessous) montre que ces cas extrêmes ne sont pas tous de même nature.
+
+**Recommandations (à discuter en groupe).**
+- Utiliser le logarithme du prix plutôt que le prix brut dans les analyses et les modèles.
+- Décider du traitement des prix extrêmes. Trois options : (1) retirer les logements au-dessus du 99e percentile (environ 1 % des données), (2) retirer uniquement les prix manifestement faux après vérification sur Airbnb, (3) tout garder et s'appuyer sur le logarithme, qui atténue leur effet.
+
+
+**Vérification des 2 airbnb avec valeurs extrêmes:**
+Pour neutraliser l'effet de la saison, nous avons aussi relevé les prix pour avril 2027.
+- Annonce 1381163070094633038 : 126 030 Fr. pour 7 nuits (30 mars – 6 avril 2027), soit environ 18 000 Fr. par nuit, identique au prix de novembre et proche des 15 977 des données. Ce prix est donc réel et stable dans le temps.
+- Annonce 1261609882215237244 : 953 Fr. pour 7 nuits (18–25 avril 2027), soit environ 136 Fr. par nuit, contre 5 726 dans les données. Les dates du 1er au 17 avril 2027 sont indisponibles. Le prix relevé dans les données ne correspond donc pas au prix habituel du logement, même à la même saison : il s'agit probablement d'une erreur ou d'un prix exceptionnel fixé sur une période bloquée.
+
+Limite : les prix affichés un an à l'avance peuvent encore être ajustés par les hôtes.
+
+**Conclusion pour le groupe.** Les prix extrêmes ne sont pas tous de même nature : certains sont des prix réels mais exceptionnels, d'autres ne correspondent pas au prix habituel du logement. Dans les deux cas, ces valeurs sont peu représentatives du marché genevois, ce qui plaide pour les traiter à part (par exemple en retirant les logements au-dessus du 99e percentile). Cette vérification confirme aussi que les prix sont exprimés en francs suisses.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563773280, user_tz: -60, elapsed: 1633, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+display(df_EDA['price_per_person'].describe(percentiles=[.01, .05, .25, .5, .75, .95, .99]).round(1))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+sns.histplot(df_EDA['price_per_person'], bins=50, ax=axes[0])
+axes[0].set_title("Nightly price per person")
+sns.histplot(df_EDA['log_price_per_person'], bins=50, ax=axes[1])
+axes[1].set_title("Log of nightly price per person")
+plt.tight_layout()
+axes[0].set(xlabel='Price per person (CHF)', ylabel='Number of listings')
+axes[1].set(xlabel='log(price per person in CHF)', ylabel='Number of listings')
+plt.show()
+
+display(df_EDA.sort_values('price_per_person', ascending=False)[['id', 'price_per_person', 'room_type', 'accommodates', 'bedrooms']].head(10))
+```
+
+Observations à faire pour graphique ci-dessus
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563774983, user_tz: -60, elapsed: 1700, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 317}
+#report - Figure 1 (regroupe les 2 graphes précédents)
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+
+sns.histplot(df_EDA['price'], bins=60, ax=axes[0])
+axes[0].set(title='Nightly price', xlabel='Price per night (CHF)', ylabel='Number of listings')
+
+sns.histplot(df_EDA['log_price'], bins=40, ax=axes[1])
+med = df_EDA['log_price'].median()
+axes[1].axvline(med, color='red', linestyle='--', label=f"Median ({np.exp(med):.0f} CHF)")
+axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)', ylabel='Number of listings')
+axes[1].legend()
+
+sns.histplot(df_EDA['log_price_per_person'], bins=40, ax=axes[2])
+med_pp = df_EDA['log_price_per_person'].median()
+axes[2].axvline(med_pp, color='red', linestyle='--', label=f"Median ({np.exp(med_pp):.0f} CHF)")
+axes[2].set(title='Log of price per person', xlabel='log(price per person in CHF)', ylabel='Number of listings')
+axes[2].legend()
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563814430, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 269}
+# Report - Table 3
+vars_t3 = {'price': 'Nightly price (CHF)',
+           'price_per_person': 'Price per person (CHF)',
+           'accommodates': 'Capacity (guests)',
+           'bedrooms': 'Bedrooms',
+           'bathrooms': 'Bathrooms',
+           'review_scores_rating': 'Overall rating (1-5)'}
+
+t3 = df_EDA[list(vars_t3)].describe().T
+t3['Skew.'] = df_EDA[list(vars_t3)].skew()
+t3['Kurt.'] = df_EDA[list(vars_t3)].kurt()
+t3 = t3.rename(index=vars_t3, columns={'count': 'N', 'mean': 'Mean', 'std': 'Std', 'min': 'Min',
+                                       '50%': 'Median', 'max': 'Max'})
+t3 = t3[['N', 'Mean', 'Std', 'Min', '25%', 'Median', '75%', 'Max', 'Skew.', 'Kurt.']]
+t3.index.name = 'Variable'
+
+display(t3.style.format('{:,.2f}').format('{:,.0f}', subset=['N']))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563820047, user_tz: -60, elapsed: 563, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 327}
+# Report - Figure 2
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
+sns.boxplot(x=df_EDA['price'], ax=axes[0], color='lightsteelblue')
+axes[0].set(title='Nightly price', xlabel='Price per night (CHF)')
+sns.boxplot(x=df_EDA['log_price'], ax=axes[1], color='lightsteelblue')
+axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563821952, user_tz: -60, elapsed: 1651, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Report - Figure 8
+num = ['price', 'price_per_person', 'accommodates', 'bedrooms', 'beds', 'bathrooms', 'hosts_time_as_host_months',
+       'number_of_reviews', 'review_scores_rating', 'review_scores_accuracy', 'review_scores_cleanliness', 'review_scores_checkin', 'review_scores_communication', 'review_scores_location', 'review_scores_value']
+
+corr = df_EDA[num].corr(method='spearman')
+
+# readable names and mask of the upper half (mirror of the lower half)
+labels = {'price': 'Price', 'price_per_person': 'Price per person', 'accommodates': 'Capacity',
+          'bedrooms': 'Bedrooms', 'beds': 'Beds', 'bathrooms': 'Bathrooms',
+          'hosts_time_as_host_months': 'Host experience', 'number_of_reviews': 'Number of reviews',
+          'review_scores_rating': 'Overall rating', 'review_scores_accuracy': 'Accuracy score',
+          'review_scores_cleanliness': 'Cleanliness score', 'review_scores_checkin': 'Check-in score',
+          'review_scores_communication': 'Communication score', 'review_scores_location': 'Location score',
+          'review_scores_value': 'Value score'}
+corr_plot = corr.rename(index=labels, columns=labels)
+mask = np.triu(np.ones_like(corr_plot, dtype=bool), k=1)
+
+plt.figure(figsize=(12, 10))
+sns.heatmap(corr_plot, mask=mask, annot=True, fmt='.2f', cmap='RdBu_r', vmin=-1, vmax=1, square=True,
+            cbar_kws={'label': 'Spearman correlation'})
+plt.title(f"Spearman correlations between numeric variables (n = {len(df_EDA):,})", fontsize=16, fontweight='bold', pad=15)
+plt.xticks(fontsize=11); plt.yticks(fontsize=11)
+plt.tight_layout()
+plt.show()
+
+display(corr['price'].drop('price').sort_values(ascending=False).round(2))
+display(corr['price_per_person'].drop('price_per_person').sort_values(ascending=False).round(2))
+```
+
+**Observations : liens avec le prix.** La taille du logement est le principal facteur lié au prix : la capacité (accommodates) a la corrélation la plus forte avec le logarithme du prix (0,62), suivie du nombre de lits (0,45) et de chambres (0,37). Les salles de bain ont un lien plus faible (0,19). Les notes des avis n'ont presque aucun lien avec le prix (entre 0,09 et 0,14). L'ancienneté de l'hôte n'a pas d'effet (0,08). Le nombre d'avis est légèrement négatif (-0,11) : les logements moins chers semblent réservés plus souvent.
+
+**Observations : liens entre caractéristiques.** La capacité et le nombre de lits sont fortement corrélés (0,71). Le nombre de chambres et de salles de bain n'est que moyennement lié à la capacité (0,26 à 0,51). Les notes des avis sont fortement corrélées entre elles (jusqu'à 0,74 entre la note globale et la note qualité-prix).
+
+**Recommandations (à discuter en groupe).**
+- Ne pas mettre à la fois la capacité et le nombre de lits dans le modèle, car elles mesurent presque la même chose. Garder plutôt la capacité, plus liée au prix.
+- Conserver le nombre de chambres et de salles de bain, qui apportent une information différente.
+- Ne garder qu'une seule note des avis dans le modèle, par exemple la note de localisation, la plus liée au prix.
+- Remarque : ces corrélations ont été calculées avec les prix extrêmes. La méthode de Spearman y est peu sensible, mais il faudra relancer la cellule si le groupe décide de les retirer.
+
+
+**Petite précision:**
+Le prix apparaît dans la matrice sous la forme log_price (première ligne). Cela ne change rien aux résultats : la corrélation de Spearman compare uniquement le classement des logements du moins cher au plus cher, et ce classement est le même avec le prix ou avec son logarithme.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563827539, user_tz: -60, elapsed: 2146, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 301}
+# Report - Figure 3
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+for ax, var in zip(axes, ['accommodates', 'bedrooms', 'bathrooms']):
+    sns.boxplot(data=df_EDA, x=var, y='log_price', ax=ax, color='lightsteelblue')
+    ax.set_title(f"Log price by {var}")
+    ax.set_ylabel('log(price in CHF)')
+    ax.set_xlabel({'accommodates': 'Capacity (guests)', 'bedrooms': 'Number of bedrooms', 'bathrooms': 'Number of bathrooms'}[var])
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les boxplots montrent un effet d'escalier net : plus un logement accueille de personnes, ou compte de chambres ou de salles de bain, plus son prix est élevé. Au-delà d'environ 8 personnes ou 5 chambres, la tendance devient irrégulière car très peu de logements entrent dans ces catégories.
+
+**Recommandations (à discuter en groupe).**
+- Interpréter avec prudence les résultats pour les très grands logements.
+- Envisager de regrouper les grandes valeurs (par exemple « 8 personnes et plus », « 5 chambres et plus ») pour obtenir des groupes de taille suffisante.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563827547, user_tz: -60, elapsed: 6, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 237}
+ # Report - Table 4
+t4 = (df_EDA.groupby('room_type', observed=True)
+      .agg(Listings=('price', 'count'),
+           median_price=('price', 'median'),
+           median_pp=('price_per_person', 'median'))
+      .sort_values('Listings', ascending=False))
+t4.index = t4.index.astype(str)
+t4.insert(1, 'Share (%)', t4['Listings'] / t4['Listings'].sum() * 100)
+t4 = t4.rename(columns={'median_price': 'Median price (CHF)',
+                        'median_pp': 'Median price per person (CHF)'})
+t4.loc['Total'] = [t4['Listings'].sum(), 100, np.nan, np.nan]
+t4.index.name = 'Room type'
+
+display(t4.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
+                         'Median price (CHF)': '{:.1f}',
+                         'Median price per person (CHF)': '{:.1f}'}, na_rep=''))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563830711, user_tz: -60, elapsed: 3166, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Report - Figure 6
+review_cols = [col for col in df_EDA.columns if col.startswith("review_scores_")]
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 13))
+bins = np.arange(1, 5.1, 0.1)
+
+for ax, col in zip(axes.flat, review_cols):
+    ax.hist(df_EDA[col].dropna(), bins=bins, edgecolor="white")
+    ax.set_title(col)
+    ax.set_xlabel("Rating (1–5)")
+    ax.set_ylabel("Number of listings")
+    ax.set_xticks([1, 2, 3, 4, 5])
+    ax.set_xlim(1, 5.05)
+
+[ax.set_title(c.replace('review_scores_rating', 'overall_rating').replace('review_scores_', '').replace('_', ' ').replace('checkin', 'check-in').capitalize()) for ax, c in zip(axes.flat, review_cols)]
+
+for ax in axes.flat[len(review_cols):]:
+    ax.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+print("Descriptive Statistics – Reviews columns")
+display(df_EDA[review_cols].describe().T.round(2))
+```
+
+TEXTE A MODIFIER : on peut voir que les scores sont pour la majorité compris entre 4 et 5 -> des notes autour de 4 ne sont pas si exceptionnelles. A noter que tout les airnbs n'ont pas de review (997/1253)
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563834916, user_tz: -60, elapsed: 253, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 472}
+# Report - Figure 7
+sns.scatterplot(data=df_EDA, x='review_scores_rating', y='log_price', alpha=0.4)
+plt.title("Log price vs overall rating")
+plt.xlabel('Overall rating (1–5)'); plt.ylabel('log(price in CHF)')
+plt.show()
+```
+
+**Observations.** Le nuage de points ne montre pas de lien clair entre la note globale et le prix : les logements chers comme bon marché ont des notes similaires. La plupart des notes sont concentrées entre 4,5 et 5, ce qui laisse peu de place aux différences entre logements. Les logements sans avis (environ 20 %) n'apparaissent pas sur ce graphique.
+
+Les quelques logements notés en dessous de 4 sont peu nombreux et forment des colonnes sur des valeurs rondes (3,0 ; 4,0) : il s'agit probablement de logements avec très peu d'avis, dont la note est donc peu fiable. Les deux points tout en haut du graphique correspondent aux prix extrêmes repérés plus haut.
+
+**Recommandations (à discuter en groupe).**
+- La note globale semble peu utile pour expliquer le prix. Elle pourra être testée dans le modèle, mais il ne faut pas s'attendre à un effet important.
+- Décider comment traiter les logements sans avis dans le modèle : les retirer, ou ne pas utiliser les notes comme variables.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563836376, user_tz: -60, elapsed: 44, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 813}
+display(df_EDA['quote_nights'].describe(percentiles=[.25, .5, .75, .9, .95]).round(1))
+display(df_EDA['stay_type'].value_counts())
+display(df_EDA.groupby('stay_type', observed=True)['price'].median().round(1))
+```
+
+Notre étude est très peu biaisée par les séjours longue durée, cependant, on dans nos modèles nous ne pourrons pas prendre en compte les réductions liées à des durées de séjour prolongées.
+
+**Durée de séjour simulée.** Le prix relevé par Inside Airbnb correspond à une réservation simulée d'une certaine durée, qui peut être liée à la durée minimale de séjour fixée par l'hôte. Un logement réservé pour 7 nuits affiche ainsi le prix moyen d'une nuit sur un séjour de 7 nuits, ce qui peut inclure une réduction pour long séjour.
+
+**Observations.** La grande majorité des prix portent sur des séjours courts : la durée médiane est de 2 nuits et 95 % des réservations simulées durent 5 nuits ou moins. 834 logements (82 %) ont un séjour de 1 à 3 nuits, 149 de 4 à 6 nuits et 35 de 7 à 27 nuits. Aucun logement de 28 nuits ou plus (location au mois) ne figure dans l'échantillon. Le prix médian est de 144 pour les séjours de 1 à 3 nuits, de 164 pour 4 à 6 nuits et de 111 pour 7 nuits ou plus. Les longs séjours semblent donc moins chers par nuit, mais ce groupe ne compte que 35 logements. Le prix plus élevé des séjours de 4 à 6 nuits pourrait s'expliquer par la taille des logements plutôt que par la durée.
+
+**Recommandations (à discuter en groupe).**
+- Le problème est limité (environ 3 % des logements avec 7 nuits ou plus) et ne remet pas en cause l'analyse.
+- Deux options pour le modèle : ajouter la durée du séjour simulé comme variable de contrôle, ou retirer les 35 logements avec 7 nuits ou plus pour ne garder que des séjours comparables.
+- Mentionner cette limite dans le rapport : le prix par nuit dépend en partie de la durée du séjour.
+
+## EDA - Focus on roomtypes and geography
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563838437, user_tz: -60, elapsed: 2, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Si le groupe décide de retirer les prix extrêmes, décommenter la ligne suivante :
+# df_n = df_n[df_n['price'] <= df_n['price'].quantile(0.99)]
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563839509, user_tz: -60, elapsed: 25, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Number of accommodations in each category and their median price
+print(df_EDA.groupby('room_type').agg(count=('price', 'count'), median_price=('price', 'median'), median_price_per_person=('price_per_person', 'median')).round(1))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563840886, user_tz: -60, elapsed: 620, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 399}
+# Report - Figure 4
+ordre1 = df_EDA.groupby('room_type', observed=True)['log_price'].median().sort_values().index
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Boxplot 1
+sns.boxplot(data=df_EDA, x='room_type', y='log_price', order=ordre1, color='lightsteelblue', ax=axes[0])
+axes[0].set(title="Log price by room type", xlabel='Room type', ylabel='log(price in CHF)')
+
+# Boxplot 2
+sns.boxplot(data=df_EDA, x='room_type', y='log_price_per_person', order=ordre1, color='lightsteelblue', ax=axes[1])
+axes[1].set(title="Log price per person by room type", xlabel='Room type', ylabel='log(price per person in CHF)')
+
+plt.tight_layout()
+plt.show()
+```
+
+COmmenter les graphiques ci-dessus + voir ce qu'on fait avec les graphiques ci-dessous, notamment les tests statistiques
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563842325, user_tz: -60, elapsed: 28, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/}
+#report - Text of Figure 4
+# For similar group sizes (2 to 4 people)
+groupes = [g['log_price'].values for _, g in df_EDA.groupby('room_type', observed=True)]
+print("Kruskal-Wallis :", kruskal(*groupes))
+
+# Comparison of the two main types (the 8 other listings are too few in number)
+main = df_EDA[df_EDA['room_type'].isin(['Entire home/apt', 'Private room'])]
+e = main.loc[main['room_type'] == 'Entire home/apt', 'log_price']
+p = main.loc[main['room_type'] == 'Private room', 'log_price']
+print("Mann-Whitney (entire home/apt vs private room) :", mannwhitneyu(e, p))
+print("Median difference : {:.0%}".format(np.exp(e.median() - p.median()) - 1))
+
+# Same comparison for similar group sizes (2 to 4 people)
+sub2 = main[main['accommodates'].between(2, 4)]
+print(sub2.groupby('room_type', observed=True)['price'].agg(['count', 'median']).round(1))
+e2 = sub2.loc[sub2['room_type'] == 'Entire home/apt', 'log_price']
+p2 = sub2.loc[sub2['room_type'] == 'Private room', 'log_price']
+print("Median difference (2 to 4 people) : {:.0%}".format(np.exp(e2.median() - p2.median()) - 1))
+```
+
+**IMPORTANT CAR**
+
+Les logements entiers coûtent environ 68 % de plus que les chambres privées. Mais les logements entiers sont aussi plus grands : on ne sait donc pas si l’écart vient du type de logement ou simplement de la taille.
+Pour le vérifier, cette cellule compare les deux types à capacité comparable, c’est-à-dire seulement pour les logements de 2 à 4 personnes.
+
+Le choix de 2 à 4 personnes est en partie arbitraire, mais il se justifie :
+c’est la zone où les deux types se chevauchent vraiment. Les chambres privées accueillent rarement plus de 4 personnes, et les logements pour 1 personne sont surtout des chambres privées. Au-delà de 4 personnes, il n’y aurait presque plus de chambres privées à comparer ;
+c’est là que se trouve la majorité des logements (680 + 256 = 936 sur 1 223).
+
+
+Résultat : l’écart passe de 68 % à 44 % (165 CHF contre 114,5 CHF). Une partie de la différence venait donc de la taille, mais le type de logement garde un effet important à taille égale.
+
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563843520, user_tz: -60, elapsed: 28, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+display(df_EDA.groupby('neighbourhood_cleansed')['price_per_person'].agg(['count', 'median']).sort_values('count', ascending=False).round(1))
+```
+
+Expliquer pourquoi on garde les communes avec plus de 15 airbnbs et expliquer que leur médiane n'est pas forcément représentative
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563845038, user_tz: -60, elapsed: 364, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 620}
+#report - Figure 5
+df_EDA_top = df_EDA.copy()
+
+nairbnb = df_EDA_top['neighbourhood_cleansed'].value_counts()
+df_EDA_top = df_EDA_top[df_EDA_top['neighbourhood_cleansed'].isin(nairbnb[nairbnb >= 15].index)]
+
+print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_person'].agg(['count', 'median']).sort_values('median', ascending=False).round(1))
+
+# number of listings under each municipality name
+df_EDA_top['commune_label'] = (df_EDA_top['neighbourhood_cleansed'].astype(str) + ' (n=' +
+                               df_EDA_top['neighbourhood_cleansed'].astype(str).map(nairbnb).astype(str) + ')')
+
+ordre2 = df_EDA_top.groupby('commune_label')['log_price_per_person'].median().sort_values().index
+plt.figure(figsize=(12, 5))
+sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
+plt.xticks(rotation=30, ha='right')
+plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
+plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Après regroupement des communes de moins de 15 logements dans « Other », il reste 8 catégories. La commune de Genève concentre 719 logements sur 1 018 (71 %) : la variable commune ne distingue donc pas les logements de la grande majorité de l'échantillon. Les prix médians vont de 97 (Vernier) et 100 (Thônex) à 176 (Carouge), avec Grand-Saconnex à 122, Lancy à 129, Genève à 149, « Other » à 152 et Versoix à 155. Les boîtes se chevauchent largement. Le test de Kruskal-Wallis est significatif (p < 0,001), mais l'écart entre communes reste modeste par rapport à celui observé entre les types de logement.
+
+Plusieurs groupes sont petits (Versoix : 15, Thônex : 18, Vernier : 21, Lancy : 22, Carouge : 30), ce qui rend leurs médianes peu fiables. La catégorie « Other » (101 logements de communes très différentes) et Versoix ont les boîtes les plus étalées. Les valeurs extrêmes repérées auparavant apparaissent aussi sur ce graphique, dans la commune de Genève et dans « Other ».
+
+**Recommandations (à discuter en groupe).**
+- Utiliser la commune avec prudence : une seule catégorie contient 71 % des logements et les petits groupes ne permettent pas de conclusions solides.
+- Prendre « Commune de Genève » comme catégorie de référence dans le modèle.
+- Compléter par la distance au centre, qui mesure la localisation plus finement à l'intérieur de la commune de Genève.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563846806, user_tz: -60, elapsed: 1120, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 948}
+# Report - Figure 9 (first row only : log price)
+df_geo = df_EDA.copy()
+
+# The landmark is Cornavin train station (arbitrarily chosen)
+lat0, lon0 = 46.2101, 6.1424
+# Calculating the distance as the crow flies between the station and the Airbnb accommodations
+# The calculation was generated entirely by AI (here, 6371 is the Earth's radius)
+df_geo['dist_center_km'] = 6371 * np.sqrt(
+    (np.radians(df_geo['latitude'] - lat0))**2 +
+    (np.radians(df_geo['longitude'] - lon0) * np.cos(np.radians(lat0)))**2)
+
+print(df_geo['dist_center_km'].describe().round(2))
+
+# Relationship between the distance to the centre and log_price and log_price_per_person
+print("Spearman with log_price :", round(df_geo[['dist_center_km', 'log_price']].corr(method='spearman').iloc[0, 1], 2))
+print("Spearman with log_price_per_person :", round(df_geo[['dist_center_km', 'log_price_per_person']].corr(method='spearman').iloc[0, 1], 2))
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+sns.regplot(data=df_geo, x='dist_center_km', y='log_price', lowess=True,
+            scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
+axes[0].set_title("Log price vs distance to center (km)")
+axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price in CHF)')
+
+# Box plot by categories of distance from the centre, based on log_price
+df_geo['dist_bin'] = pd.cut(df_geo['dist_center_km'], bins=[0, 1, 2, 3, 5, 10, 100])
+sns.boxplot(data=df_geo, x='dist_bin', y='log_price', color='lightsteelblue', ax=axes[1])
+axes[1].set_title("Log price by distance band (km)")
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price in CHF)')
+plt.tight_layout()
+plt.show()
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price_per_person
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+sns.regplot(data=df_geo, x='dist_center_km', y='log_price_per_person', lowess=True,
+            scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
+axes[0].set_title("Log price_per_person vs distance to center (km)")
+axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+
+# Box plot by categories of distance from the centre, based on log_price_per_person
+sns.boxplot(data=df_geo, x='dist_bin', y='log_price_per_person', color='lightsteelblue', ax=axes[1])
+axes[1].set_title("Log price per person by distance band (km)")
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les logements sont proches du centre : la médiane est à 1,5 km de la gare Cornavin, 75 % des logements sont à moins de 2,9 km et le plus éloigné est à 14,7 km. La corrélation de Spearman avec le logarithme du prix est quasi nulle (-0,03). La courbe lissée est presque plate jusqu'à 4 km environ, puis descend légèrement. Les boîtes par tranche de distance se ressemblent, avec une médiane un peu plus basse au-delà de 5 km. La dernière tranche (plus de 10 km) contient très peu de logements et n'est pas fiable.
+
+La distance au centre explique donc très peu le prix à Genève. Cela s'accorde avec le résultat par commune : le lieu pèse peu, alors que la taille (corrélation de 0,62 entre la capacité et le prix dans l'analyse d'Anaïs) pèse beaucoup. Une explication possible est que le territoire est petit et que des logements chers existent aussi loin du centre.
+
+**Recommandations (à discuter en groupe).**
+- Garder la distance dans le modèle pour tester son effet, mais ne pas s'attendre à un poids important.
+- Ne pas présenter la localisation comme un facteur majeur dans la réponse à la RQ1, sauf si le modèle complet le montre.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563850955, user_tz: -60, elapsed: 2767, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Report - Figure 10 (map with municipality borders)
+# The borders come from the file neighbourhoods.geojson published by Inside Airbnb for Geneva
+# This code was generated with the help of AI (Claude)
+import geopandas as gpd
+
+communes = gpd.read_file("Données/neighbourhoods (1).geojson")
+
+lo, hi = df_geo['log_price'].quantile([0.05, 0.95])
+fig, ax = plt.subplots(figsize=(9, 8))
+
+# Municipality borders (grey lines)
+communes.boundary.plot(ax=ax, color='grey', linewidth=0.6)
+
+# Listings coloured by log price
+sc = ax.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price'],
+                cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+fig.colorbar(sc, ax=ax, label='log(price in CHF)')
+ax.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+
+# Names of the 7 municipalities with at least 15 listings
+main = ['Commune de Genève', 'Grand-Saconnex', 'Carouge', 'Lancy', 'Vernier', 'Versoix', 'Thônex']
+for _, row in communes[communes['neighbourhood'].isin(main)].iterrows():
+    p = row.geometry.representative_point()
+    ax.annotate(row['neighbourhood'], (p.x, p.y), fontsize=8, ha='center',
+                bbox=dict(facecolor='white', alpha=0.7, edgecolor='none', pad=1))
+
+ax.legend()
+ax.set_aspect(1 / np.cos(np.radians(46.2)))
+ax.set_xlabel("Longitude"); ax.set_ylabel("Latitude")
+ax.set_title("Listings in Geneva, coloured by log price, with municipality borders")
+plt.tight_layout()
+plt.show()
+
+print("Number of municipalities in the file:", len(communes))
+
+# Map of Airbnbs colour-coded by log_price_per_person (extreme values excluded)
+lo, hi = df_geo['log_price_per_person'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price_per_person'],
+                 cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price per person in CHF)')
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+
+plt.xlabel("Longitude"); plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price per person")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796563886004, user_tz: -60, elapsed: 34283, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+!pip install geopandas
+!pip install geodatasets
+import geopandas as gpd
+import geodatasets
+import requests
+import zipfile
+import os
+import glob
+
+# Télécharger les frontières communales et les frontières du lac depuis le SITG
+url = "https://extract.sitg.ge.ch/files/CAD_COMMUNE-geojson.zip"
+url_lake = "https://extract.sitg.ge.ch/files/GEO_LAC-geojson.zip"
+
+response = requests.get(url)
+with open("communes_geneve.zip", "wb") as file:
+    file.write(response.content)
+
+response = requests.get(url_lake)
+with open("lac_leman.zip", "wb") as file:
+    file.write(response.content)
+
+# Décompresser les fichiers
+with zipfile.ZipFile("communes_geneve.zip", "r") as zip_ref:
+    zip_ref.extractall("communes_geneve")
+with zipfile.ZipFile("lac_leman.zip", "r") as zip_ref:
+    zip_ref.extractall("lac_leman")
+
+# Trouver les fichiers GeoJSON
+geojson_files = glob.glob("communes_geneve/**/*.geojson", recursive=True)
+
+lake_files = glob.glob("lac_leman/**/*.geojson", recursive=True)
+
+# Charger le lac
+lake = gpd.read_file(lake_files[0])
+
+# Conversion en latitude et longtiudes
+lake = lake.to_crs(epsg=4326)
+
+print(lake['NOM'].unique())
+print(geojson_files)
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563886005, user_tz: -60, elapsed: 5, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Pour que le lac Léman s'affiche
+lake_leman = lake[lake['NOM'].str.contains('Léman', case=False, na=False)]
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {status: ok, timestamp: 1796563888150, user_tz: -60, elapsed: 2148, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Charger le fichier géographique
+communes = gpd.read_file(geojson_files[0])
+
+# Vérifier les données
+print(communes.head())
+print("Système de coordonnées :", communes.crs)
+
+# Convertir les frontières en longitude / latitude
+communes = communes.to_crs(epsg=4326)
+communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8, zorder=2)
+
+# Map of Airbnbs colour-coded by log_price
+lo, hi = df_geo['log_price'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+
+# Highlight Lake Geneva
+lake_leman.plot(
+    ax=plt.gca(),
+    color='lightblue',
+    edgecolor='steelblue',
+    linewidth=0.8,
+    alpha=0.8,
+    zorder=1
+)
+
+# Ajouter les frontières des communes
+communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8)
+
+# Ajouter les logements Airbnb
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price in CHF)')
+
+# Ajouter la gare Cornavin
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+plt.xlabel("Longitude")
+plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price")
+plt.tight_layout()
+plt.show()
+
+# Map of Airbnbs colour-coded by log_price_per_person
+lo, hi = df_geo['log_price_per_person'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+
+# Highlight Lake Geneva
+lake_leman.plot(
+    ax=plt.gca(),
+    color='lightblue',
+    edgecolor='steelblue',
+    linewidth=0.8,
+    alpha=0.8,
+    zorder=1
+)
+
+# Ajouter les frontières des communes
+communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8)
+
+# Ajouter les logements Airbnb
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price_per_person'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price per person in CHF)')
+
+# Ajouter la gare Cornavin
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+plt.xlabel("Longitude")
+plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price per person")
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les logements sont concentrés autour du centre de Genève, avec quelques points isolés dans les communes périphériques, surtout au nord et à l'ouest. Aucun motif géographique clair n'apparaît : les points jaunes (prix élevés) et violets (prix bas) sont mélangés dans le centre comme en périphérie. Cela confirme le faible lien entre distance au centre et prix. L'échelle de couleur est limitée entre les percentiles 5 et 95 du logarithme du prix pour que les valeurs extrêmes n'écrasent pas le graphique.
+
+Limite : les coordonnées publiées par Inside Airbnb sont légèrement déplacées pour protéger la vie privée des hôtes, la position exacte n'est donc pas connue.
+
+**Recommandations (à discuter en groupe).**
+- Ne pas utiliser latitude et longitude directement dans le modèle : la distance au centre et la commune résument déjà l'information.
+- La carte par commune prévue dans le projet est à faire séparément.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563888286, user_tz: -60, elapsed: 136, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 626}
+# EDA on Superhosts
+sh = df_EDA.loc[df_EDA['host_is_superhost'], 'log_price']
+nsh = df_EDA.loc[~df_EDA['host_is_superhost'], 'log_price']
+print("Superhost :", len(sh), "| Non superhost :", len(nsh))
+print("Median price :", df_EDA.groupby('host_is_superhost')['price'].median().round(1).to_dict())
+print("Median differences : {:.1%}".format(np.exp(sh.median() - nsh.median()) - 1))
+print("Mann-Whitney :", mannwhitneyu(sh, nsh))
+
+# Do Superhosts have larger accommodations?
+print(df_EDA.groupby('host_is_superhost')[['accommodates', 'bedrooms']].median())
+
+plt.figure(figsize=(6, 5))
+sns.boxplot(data=df_EDA, x='host_is_superhost', y='log_price', color='lightsteelblue')
+plt.title("Log price: superhost vs not")
+plt.show()
+```
+
+**Observations.** 198 logements (19 %) appartiennent à des superhosts et 820 à des hôtes ordinaires. Le prix médian des superhosts est de 166,5 par nuit contre 142,7, soit environ 17 % de plus. Cet écart n'est toutefois pas significatif au seuil de 5 % (Mann-Whitney, p = 0,064) : c'est une tendance, pas une preuve. Sur le graphique, les boîtes se chevauchent largement. Les prix extrêmes sont presque tous chez des hôtes ordinaires, ce qui allonge leur distribution mais n'affecte pas la médiane.
+
+L'écart ne s'explique pas par la taille : la médiane est de 2 personnes et 1 chambre dans les deux groupes.
+
+**Recommandations (à discuter en groupe).**
+- Présenter le statut de superhost comme un facteur secondaire, dont l'effet est incertain.
+- Le tester dans le modèle final pour voir s'il garde un effet à taille et type de logement égaux.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563890253, user_tz: -60, elapsed: 207, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 539}
+# EDA on superhosts
+sh2 = df_EDA.loc[df_EDA['host_is_superhost'], 'log_price_per_person']
+nsh2 = df_EDA.loc[~df_EDA['host_is_superhost'], 'log_price_per_person']
+print("Median price :", df_EDA.groupby('host_is_superhost')['price_per_person'].median().round(1).to_dict())
+print("Median differences : {:.1%}".format(np.exp(sh2.median() - nsh2.median()) - 1))
+print("Mann-Whitney :", mannwhitneyu(sh2, nsh2))
+
+plt.figure(figsize=(6, 5))
+sns.boxplot(data=df_EDA, x='host_is_superhost', y='log_price_per_person', color='lightsteelblue')
+plt.title("Log price per person: superhost vs not")
+plt.show()
+```
+
+#Recommandation EDA ChatGPT (à discuter)
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 507}
+#| executionInfo: {status: ok, timestamp: 1796564130548, user_tz: -60, elapsed: 486, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Recommandation EDA ChatGPT
+plt.figure(figsize=(10, 5))
+
+sns.boxplot(data=df_EDA, x='room_type', y='log_price', hue='host_is_superhost')
+
+plt.title("Log price by room type and Superhost status")
+plt.xlabel("Room type")
+plt.ylabel("Log price")
+plt.legend(title="Superhost")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796564281615, user_tz: -60, elapsed: 51, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+model_eda = smf.ols(
+    formula="""
+        log_price ~ accommodates
+        + C(room_type)
+        + C(host_is_superhost)
+        + dist_center_km
+        + hosts_time_as_host_months
+        + review_scores_rating
+        + quote_nights
+    """,
+    data=df_geo
+).fit(cov_type='HC3')
+
+print(model_eda.summary())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 507}
+#| executionInfo: {status: ok, timestamp: 1796564368662, user_tz: -60, elapsed: 1296, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+plt.figure(figsize=(10, 5))
+
+sns.boxplot(
+    data=df_EDA,
+    x='stay_type',
+    y='log_price',
+    hue='room_type'
+)
+
+plt.title("Nightly price by stay duration and room type")
+plt.xlabel("Stay duration")
+plt.ylabel("Log price")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563891250, user_tz: -60, elapsed: 184, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 806}
+REGROUPER = True   # set to False if we don't want to group large values
+
+# Copie de travail (df_n reste intact)
+d = df_geo.dropna(subset=['bedrooms', 'bathrooms']).copy()
+# Types of accommodation: Hotel rooms and shared rooms account for only 8 accommodation options.
+d['room_type'] = d['room_type'].replace({'Hotel room': 'Other type', 'Shared room': 'Other type'})
+
+# Grouping of extreme values
+if REGROUPER:
+    d['accommodates'] = d['accommodates'].clip(upper=8)
+    d['bedrooms'] = d['bedrooms'].clip(upper=5)
+
+# Creation of the missing variable 'commune_grp'
+nairbnb = d['neighbourhood_cleansed'].value_counts()
+communes_top = nairbnb[nairbnb >= 15].index
+d['commune_grp'] = d['neighbourhood_cleansed'].apply(lambda x: x if x in communes_top else 'Other')
+d['commune_grp'] = d['commune_grp'].astype('category')
+
+# Variable types
+taille = 'accommodates + bedrooms + bathrooms'
+type_ = "C(room_type, Treatment('Entire home/apt'))"
+lieu = "dist_center_km + C(commune_grp, Treatment('Commune de Genève'))"
+
+modeles = {
+    'Taille': f'log_price ~ {taille}',
+    'Type':   f'log_price ~ {type_}',
+    'Lieu':   f'log_price ~ {lieu}',
+    'Tout':   f'log_price ~ {taille} + {type_} + {lieu}',
+    'Tout + durée séjour': f'log_price ~ {taille} + {type_} + {lieu} + quote_nights'}
+
+print(f"{len(d)} logements, REGROUPER = {REGROUPER}\n")
+print(d['room_type'].value_counts(), "\n")
+
+for nom, f in modeles.items():
+    m = smf.ols(f, d).fit()
+    print(f"{nom:22s} R² = {m.rsquared:.3f} | Adjusted R² = {m.rsquared_adj:.3f}")
+
+# Effet de chaque variable en % sur le prix (modèle complet)
+# Références : Entire home/apt (type) et Commune de Genève (commune)
+m = smf.ols(modeles['Tout'], d).fit()
+effets = ((np.exp(m.params) - 1) * 100).round(1).drop('Intercept')
+print("\nEffect on price, in % (ceteris paribus) :")
+display(effets)
+```
+
+**Observations.** La taille du logement (capacité, chambres, salles de bain) est la famille de variables qui explique le plus le prix : R² de 0,415, contre 0,197 pour le type de logement et 0,025 seulement pour le lieu (distance et commune). Le modèle complet atteint 0,503. Les familles se recoupent (la somme de leurs R² dépasse 0,50), car les logements entiers sont aussi les plus grands. Ajouter la durée du séjour simulé ne change rien (0,503), son effet est négligeable. Ce résultat est cohérent avec l'analyse faite au préalable, où la capacité est la variable la plus corrélée au prix (0,62).
+
+Dans le modèle complet, à autres caractéristiques égales, une personne de plus fait monter le prix d'environ 17 %, une chambre de plus d'environ 11 % et une salle de bain de plus d'environ 19 %. Une chambre privée coûte environ 30 % de moins qu'un logement entier, ce qui est proche de l'écart de 39 % observé à capacité comparable. La distance au centre a un effet faible (environ -5 % par km).
+
+**Recommandations (à discuter en groupe).**
+- Réponse à la sous-question 1 : la taille explique le plus le prix, ensuite le type de logement, et le lieu en dernier.
+- Variables à garder dans le modèle final : capacité, chambres, salles de bain, type de logement, distance au centre, et éventuellement la commune et le statut de superhost.
+- Ne pas retenir la durée du séjour simulé.
+- Limite à mentionner : la moitié environ de la variation du prix n'est pas expliquée (R² de 0,50). D'autres facteurs, comme les équipements ou la qualité de l'annonce, ne sont pas mesurés ici.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563892803, user_tz: -60, elapsed: 337, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 237}
+# Report - Table 6
+noms = {'Taille': ('Size', 'Capacity, bedrooms, bathrooms'),
+        'Type': ('Type', 'Room type'),
+        'Lieu': ('Location', 'Distance to centre, municipality'),
+        'Tout': ('Full', 'All of the above'),
+        'Tout + durée séjour': ('Full + length of stay', 'All of the above + length of the simulated stay')}
+
+t_r2 = pd.DataFrame([{'Model': noms[k][0], 'Explanatory variables': noms[k][1],
+                      'R²': smf.ols(modeles[k], d).fit().rsquared,
+                      'Adjusted R²': smf.ols(modeles[k], d).fit().rsquared_adj}
+                     for k in noms]).set_index('Model')
+
+display(t_r2.style.format({'R²': '{:.3f}', 'Adjusted R²': '{:.3f}'}))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563893911, user_tz: -60, elapsed: 303, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 457}
+m_rob = smf.ols(modeles['Tout'], d).fit(cov_type='HC3')
+res = pd.DataFrame({
+    'effet_%': (np.exp(m_rob.params) - 1) * 100,
+    'p_value': m_rob.pvalues,
+}).drop('Intercept').round(3)
+display(res)
+```
+
+**Significativité des effets (erreurs standard robustes).** Le tableau reprend le modèle complet (taille, type de logement, lieu) et indique pour chaque variable son effet sur le prix en % et sa p-value. La p-value indique si l'effet observé peut être dû au hasard : en dessous de 0,05, on considère l'effet comme significatif. Nous utilisons des erreurs standard robustes (HC3), car la dispersion des prix varie fortement d'un logement à l'autre (les logements chers sont beaucoup plus dispersés), ce qui fausse les erreurs standard classiques.
+
+**Observations.** La taille et le type de logement ont des effets significatifs (p < 0,01) : +17 % par personne, +11 % par chambre, +19 % par salle de bain, −30 % pour une chambre privée. La distance au centre a aussi un effet significatif (−5 % par km), qui n'apparaissait pas dans la corrélation simple car les logements éloignés sont plus grands. Parmi les communes, seuls Lancy (−21 %) et Grand-Saconnex (+17 %) sont significatifs.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563895750, user_tz: -60, elapsed: 708, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 491}
+d_sans = d[d['price'] <= d['price'].quantile(0.99)].copy()
+
+m_avec = smf.ols(modeles['Tout'], d).fit(cov_type='HC3')
+m_sans = smf.ols(modeles['Tout'], d_sans).fit(cov_type='HC3')
+
+comp = pd.DataFrame({
+    'effet_% (tous)': (np.exp(m_avec.params) - 1) * 100,
+    'p (tous)': m_avec.pvalues,
+    'effet_% (sans 1%)': (np.exp(m_sans.params) - 1) * 100,
+    'p (sans 1%)': m_sans.pvalues,
+}).drop('Intercept').round(3)
+
+print(len(d), "accommodation at all price points |", len(d_sans), "excluding the top 1%")
+print(f"R² : {m_avec.rsquared:.3f} (tous) | {m_sans.rsquared:.3f} (excluding the top 1%)")
+display(comp)
+```
+
+**Robustesse aux prix extrêmes.** Le groupe n'ayant pas encore tranché sur le traitement des prix extrêmes, nous comparons le modèle complet estimé sur tous les logements et sans le 1 % le plus cher. Si les effets et leur significativité changent peu, les conclusions ne dépendent pas de ce choix.
+
+**Observations.** Sans le 1 % le plus cher, les effets principaux restent stables (capacité, chambres, type de logement, distance). Seuls l'effet des salles de bain (19 % → 11 %) et celui de certaines communes changent.
+
+**Recommandation (à discuter).** Retirer les prix extrêmes dans le modèle final, les conclusions principales n'en dépendant pas.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563897855, user_tz: -60, elapsed: 1904, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 491}
+X = pd.DataFrame(m_avec.model.exog, columns=m_avec.model.exog_names)
+vif = pd.Series([variance_inflation_factor(X.values, i) for i in range(X.shape[1])],
+                index=X.columns).drop('Intercept').round(2)
+display(vif.sort_values(ascending=False))
+```
+
+**Multicolinéarité (VIF).** Le facteur d'inflation de la variance (VIF) mesure à quel point une variable est expliquée par les autres variables du modèle. Un VIF inférieur à 5 indique que la variable apporte une information distincte ; au-delà de 5, et surtout de 10, les variables sont trop liées entre elles et leurs effets deviennent difficiles à interpréter séparément.
+
+**Observations.** Tous les VIF sont inférieurs à 5 : pas de problème de multicolinéarité. Le retrait du nombre de lits est confirmé.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563900164, user_tz: -60, elapsed: 1287, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 387}
+#report - Residuals (ppendix A1)
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+
+axes[0].scatter(m_avec.fittedvalues, m_avec.resid, alpha=0.3, s=12)
+axes[0].axhline(0, color='red')
+axes[0].set_xlabel("Predicted log price")
+axes[0].set_ylabel("Residual")
+axes[0].set_title("Residuals vs predicted values")
+
+sns.histplot(m_avec.resid, bins=50, ax=axes[1])
+axes[1].set_title("Distribution of residuals")
+
+plt.tight_layout()
+plt.show()
+```
+
+**Analyse des résidus.** Les résidus sont l'écart entre le prix réel et le prix prédit par le modèle. Dans un bon modèle, ils sont répartis au hasard autour de zéro, sans forme particulière (graphique de gauche), et leur distribution ressemble à une courbe en cloche centrée sur zéro (graphique de droite).
+
+**Observations.** Les résidus sont répartis au hasard autour de zéro et leur distribution est proche d'une cloche : le modèle est bien spécifié. Quelques résidus très élevés correspondent aux prix extrêmes.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563901065, user_tz: -60, elapsed: 49, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 488}
+# Report - Table 7
+# One table with the full model: effect, p-value, robustness and VIF
+# This code was generated with the help of AI (Claude) to combine the model results into one table
+def nice(n):
+    n = n.replace("C(room_type, Treatment('Entire home/apt'))[T.", "Room type: ")
+    n = n.replace("C(commune_grp, Treatment('Commune de Genève'))[T.", "Municipality: ")
+    n = n.replace(']', '')
+    return {'accommodates': 'Capacity (per guest)', 'bedrooms': 'Bedrooms (per bedroom)',
+            'bathrooms': 'Bathrooms (per bathroom)', 'dist_center_km': 'Distance to centre (per km)'}.get(n, n)
+
+tA = pd.DataFrame({
+    'Effect on price (%)': (np.exp(m_avec.params) - 1) * 100,
+    'p-value': m_avec.pvalues,
+    'Effect without top 1% (%)': (np.exp(m_sans.params) - 1) * 100,
+    'VIF': vif}).drop('Intercept')
+tA.index = [nice(i) for i in tA.index]
+tA.index.name = 'Variable'
+
+# Size, room type and distance first, then the municipalities
+main_rows = ['Capacity (per guest)', 'Bedrooms (per bedroom)', 'Bathrooms (per bathroom)',
+             'Room type: Private room', 'Room type: Other type', 'Distance to centre (per km)']
+tA = tA.loc[main_rows + [i for i in tA.index if i.startswith('Municipality')]]
+
+display(tA.style.format({'Effect on price (%)': '{:+.1f}',
+                         'p-value': lambda p: '< 0.001' if p < 0.001 else f'{p:.3f}',
+                         'Effect without top 1% (%)': '{:+.1f}',
+                         'VIF': '{:.2f}'}))
+```
+
+# RQ3 - Price prediction
+
+**Question.** Can the characteristics identified in RQ1 predict the nightly price of a listing, and if so, does a random forest predict better than a linear regression ?
+
+**Démarche.** Nous prédisons le logarithme du prix à partir des variables de la RQ1 (taille, type de logement, localisation) avec trois modèles : un repère naïf (prix médian des logements du même type et de la même capacité), la régression linéaire de la RQ1 et une forêt aléatoire réglée par validation croisée. Les erreurs sont mesurées uniquement sur un jeu de test de logements jamais vus.
+
+**Règles fixées avant de lancer les modèles.** La prédiction est jugée adéquate si le meilleur modèle remplit deux conditions : (1) son erreur relative médiane est inférieure ou égale à 25 % du prix ; (2) son erreur médiane (en CHF) est au moins 20 % plus faible que celle du repère naïf. Le critère principal pour comparer la forêt et la régression est l'erreur absolue moyenne sur le logarithme du prix, avec un niveau de confiance de 95 %.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563904065, user_tz: -60, elapsed: 2059, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# RQ3 - Price prediction : imports and parameters
+# This code was generated with the help of AI (Claude)
+
+from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV, cross_val_score
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+from sklearn.inspection import permutation_importance, PartialDependenceDisplay
+from sklearn.metrics import r2_score
+from sklearn.base import clone
+from scipy.stats import wilcoxon
+
+SEED = 42                  # fixed seed, so that the results can be reproduced
+THRESHOLD_ERROR = 0.25     # condition 1 : median absolute percentage error <= 25 %
+THRESHOLD_GAIN = 0.20      # condition 2 : median error at least 20 % lower than the naive benchmark
+RUN_EXTENSIONS = False     # optional step (interaction + gradient boosting), only if the first results are limited
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 258}
+#| executionInfo: {status: ok, timestamp: 1796563904183, user_tz: -60, elapsed: 102, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Step 1 - Data preparation : same listings and same variables as in RQ1 (table d)
+num_features = ['accommodates', 'bedrooms', 'bathrooms', 'dist_center_km']
+cat_features = ['room_type', 'commune_grp']
+features = num_features + cat_features
+
+def prepare(data):
+    """Keeps the variables of RQ1, adds the host id and the capacity groups used by the naive benchmark."""
+    out = data[['id', 'price', 'log_price'] + features].copy()
+    out[num_features] = out[num_features].astype(float)    # integers are not accepted by the partial dependence plots
+    out['room_type'] = out['room_type'].astype(str)
+    out['commune_grp'] = out['commune_grp'].astype(str)
+    # The host id is not in the cleaned table : we take it from the raw file
+    out = out.merge(df_listing[['id', 'host_id']], on='id', how='left')
+    out['cap_grp'] = pd.cut(out['accommodates'], bins=[0, 1, 2, 3, 4, 6, np.inf],
+                            labels=['1', '2', '3', '4', '5-6', '7+']).astype(str)
+    return out.reset_index(drop=True)
+
+data_all = prepare(d)         # all the listings of RQ1
+data_sans = prepare(d_sans)   # without the 1% most expensive listings (same rule as in RQ1)
+
+print(f"{len(data_all)} listings (sample of RQ1) | {len(data_sans)} listings without the 1% most expensive")
+print("Listings without host id :", data_all['host_id'].isna().sum())
+share_multi = (data_all.groupby('host_id')['id'].transform('count') > 1).mean()
+print(f"{data_all['host_id'].nunique()} different hosts | {share_multi:.0%} of the listings belong to a host with several listings")
+display(data_all.head())
+```
+
+**Préparation des données.** Nous partons des mêmes logements et des mêmes variables que pour la RQ1 (1 220 logements). Nous ajoutons l'identifiant de l'hôte, récupéré dans le fichier brut, pour éviter qu'un même hôte se retrouve à la fois dans l'entraînement et dans le test.
+
+**Observations.** Les 1 220 logements appartiennent à 770 hôtes différents, et 47 % des logements sont gérés par un hôte qui en possède plusieurs. Ces logements sont souvent presque identiques (même immeuble, mêmes caractéristiques) : s'ils étaient répartis au hasard entre entraînement et test, le modèle serait évalué sur des logements qu'il connaît déjà et le score serait trop optimiste.
+
+**Recommandation (à discuter).** Garder le découpage par hôte et expliquer ce choix dans le rapport.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 227}
+#| executionInfo: {status: ok, timestamp: 1796563909901, user_tz: -60, elapsed: 1501, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Step 2 - Train / test split (80 % / 20 %)
+def make_split(data, seed=SEED):
+    """One 80/20 split that
+       - keeps all the listings of a host on the same side (no near-identical listings in train and test),
+       - spreads the price levels (5 price groups) evenly between train and test."""
+    price_group = pd.qcut(data['log_price'], 5, labels=False).to_numpy()
+    groups = np.where(data['host_id'].notna(), data['host_id'], -(np.arange(len(data)) + 1))
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+    train_idx, test_idx = next(splitter.split(data, price_group, groups))
+    return train_idx, test_idx, price_group, groups
+
+def make_cv_folds(price_group, groups, train_idx, seed=SEED):
+    """5 folds inside the train set (used to tune the random forest) with the same rules."""
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+    return list(splitter.split(train_idx, price_group[train_idx], groups[train_idx]))
+
+train_idx, test_idx, price_group, groups = make_split(data_all)
+train = data_all.iloc[train_idx].reset_index(drop=True)
+test = data_all.iloc[test_idx].reset_index(drop=True)
+X_train, y_train = train[features], train['log_price']
+X_test, y_test = test[features], test['log_price']
+cv_folds = make_cv_folds(price_group, groups, train_idx)
+
+print(f"Train set : {len(train)} listings | Test set : {len(test)} listings")
+print("Hosts present in both sets :", len(set(groups[train_idx]) & set(groups[test_idx])))
+print(f"Median price (CHF) - train : {train['price'].median():.1f} | test : {test['price'].median():.1f}")
+display(pd.concat([train['room_type'].value_counts().rename('train'),
+                   test['room_type'].value_counts().rename('test')], axis=1))
+```
+
+**Découpage entraînement / test.** Nous gardons environ 80 % des logements pour entraîner les modèles et 20 % pour les tester. Tous les logements d'un même hôte restent du même côté, et les niveaux de prix sont répartis de manière équilibrée entre les deux jeux. Le jeu de test n'est utilisé qu'à l'évaluation.
+
+**Observations.** Le jeu d'entraînement compte 1 047 logements et le jeu de test 173 (14 % au lieu de 20 %) : la contrainte sur les hôtes rend les deux jeux un peu inégaux. Aucun hôte n'est présent des deux côtés. Le prix médian est de 145,5 CHF dans l'entraînement et de 158,3 CHF dans le test. Les types de logement sont répartis de façon comparable (65 % de logements entiers dans le test, 66 % dans l'entraînement).
+
+**Recommandation (à discuter).** Écrire « environ 80/20 » dans le rapport avec les tailles réelles. Le jeu de test étant petit, un seul découpage peut donner un résultat chanceux ou malchanceux : c'est ce que l'étape 8 vérifie.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796563911453, user_tz: -60, elapsed: 412, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Step 3 - Naive benchmark and linear regression
+# Same preprocessing for all the models : numeric variables are kept as they are, categories are one-hot encoded
+preprocess = ColumnTransformer([('num', 'passthrough', num_features),
+                                ('cat', OneHotEncoder(handle_unknown='ignore'), cat_features)])
+
+def naive_predict(train, test):
+    """Naive benchmark : median log price of the train listings with the same room type and capacity group.
+    If a combination does not exist in the train set, we use the median of the room type, then the overall median."""
+    key = ['room_type', 'cap_grp']
+    med_key = train.groupby(key)['log_price'].median().rename('pred').reset_index()
+    pred = test[key].merge(med_key, on=key, how='left')['pred']
+    med_room = test['room_type'].map(train.groupby('room_type')['log_price'].median())
+    return pred.fillna(med_room).fillna(train['log_price'].median()).to_numpy()
+
+# Linear regression : same variables as the full model of RQ1, estimated on the train set only
+lin_model = Pipeline([('prep', preprocess), ('model', LinearRegression())])
+lin_model.fit(X_train, y_train)
+
+# Link with RQ1 : the same model estimated on all the listings (R² measured on the data used to estimate it)
+lin_all = clone(lin_model).fit(data_all[features], data_all['log_price'])
+print(f"R² of the linear model, all listings (RQ1) : {lin_all.score(data_all[features], data_all['log_price']):.3f}")
+print(f"R² of the linear model, train set          : {lin_model.score(X_train, y_train):.3f}")
+print(f"R² of the linear model, test set           : {lin_model.score(X_test, y_test):.3f}")
+```
+
+**Repère naïf et régression linéaire.** Le repère naïf prédit, pour chaque logement du test, le prix médian des logements d'entraînement du même type et du même groupe de capacité. C'est la prédiction la plus simple possible : un modèle n'a d'intérêt que s'il fait nettement mieux. La régression linéaire reprend le modèle complet de la RQ1, estimé sur l'entraînement uniquement.
+
+**Observations.** Estimé sur tous les logements, le modèle retrouve le R² de la RQ1 (0,497). Il est de 0,474 sur l'entraînement et de 0,609 sur le test. Le R² du test est plus élevé que celui de l'entraînement parce que le prix le plus élevé du jeu de test est de 2 283 CHF : les deux logements les plus chers de l'échantillon (15 977 et 5 726 CHF) sont dans l'entraînement et y font baisser le R².
+
+**Recommandation (à discuter).** Ne pas présenter un R² de 0,609 comme une amélioration par rapport à la RQ1 : il dépend de la composition d'un petit jeu de test.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 356}
+#| executionInfo: {status: error, timestamp: 1796564001052, user_tz: -60, elapsed: 88278, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Step 4 - Random forest, tuned by cross-validation on the train set only
+rf_pipe = Pipeline([('prep', preprocess),
+                    ('model', RandomForestRegressor(n_estimators=300, random_state=SEED))])
+
+rf_grid = {'model__max_depth': [None, 6, 10],
+           'model__min_samples_leaf': [1, 3, 5, 10],
+           'model__max_features': [0.5, 1.0]}
+
+rf_search = GridSearchCV(rf_pipe, rf_grid, cv=cv_folds, scoring='neg_mean_absolute_error', n_jobs=-1)
+rf_search.fit(X_train, y_train)
+rf_model = rf_search.best_estimator_
+
+print("Best hyperparameters :", rf_search.best_params_)
+print(f"Cross-validation MAE (log price), random forest     : {-rf_search.best_score_:.3f}")
+lin_cv = cross_val_score(clone(lin_model), X_train, y_train, cv=cv_folds, scoring='neg_mean_absolute_error')
+print(f"Cross-validation MAE (log price), linear regression : {-lin_cv.mean():.3f}")
+```
+
+**Forêt aléatoire.** La forêt aléatoire est un ensemble d'arbres de décision qui peut capter des effets non linéaires et des interactions. Ses paramètres (profondeur, taille minimale des feuilles, part des variables essayées à chaque coupure) sont choisis par validation croisée à 5 plis sur le jeu d'entraînement uniquement, avec l'erreur absolue moyenne sur le logarithme du prix comme critère.
+
+**Observations.** La meilleure combinaison utilise des feuilles d'au moins 5 logements et la moitié des variables à chaque coupure, sans limite de profondeur. En validation croisée, l'erreur de la forêt (0,311) est un peu plus faible que celle de la régression (0,323), soit environ 4 % de moins.
+
+**Recommandation (à discuter).** Ne pas conclure à ce stade : cet écart est faible et doit être confirmé sur le jeu de test (étapes 5 à 8).
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796380091436, user_tz: -60, elapsed: 7, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 4b (optional) - Only if the first results are limited :
+# (1) linear regression with an interaction between private room and capacity, (2) gradient boosting
+extra_preds = {}
+if RUN_EXTENSIONS:
+    def add_interaction(X):
+        X = X.copy()
+        X['capacity_x_private'] = X['accommodates'] * (X['room_type'] == 'Private room')
+        return X
+
+    prep_int = ColumnTransformer([('num', 'passthrough', num_features + ['capacity_x_private']),
+                                  ('cat', OneHotEncoder(handle_unknown='ignore'), cat_features)])
+    lin_int = Pipeline([('prep', prep_int), ('model', LinearRegression())])
+    lin_int.fit(add_interaction(X_train), y_train)
+    extra_preds['Linear regression + interaction'] = lin_int.predict(add_interaction(X_test))
+
+    gb_pipe = Pipeline([('prep', preprocess), ('model', GradientBoostingRegressor(random_state=SEED))])
+    gb_grid = {'model__learning_rate': [0.03, 0.1],
+               'model__n_estimators': [200, 400],
+               'model__max_depth': [2, 3, 4],
+               'model__min_samples_leaf': [5, 10]}
+    gb_search = GridSearchCV(gb_pipe, gb_grid, cv=cv_folds, scoring='neg_mean_absolute_error', n_jobs=-1)
+    gb_search.fit(X_train, y_train)
+    extra_preds['Gradient boosting'] = gb_search.best_estimator_.predict(X_test)
+    print("Best hyperparameters, gradient boosting :", gb_search.best_params_)
+else:
+    print("Optional models not run (RUN_EXTENSIONS = False)")
+```
+
+**Modèles optionnels.** Cette étape (régression avec interaction entre chambre privée et capacité, et gradient boosting) n'est pas lancée (`RUN_EXTENSIONS = False`). Elle était prévue seulement si les premiers résultats étaient limités.
+
+**Recommandation (à discuter).** Les résultats étant limités (voir étapes 6 à 8), le groupe peut lancer cette étape en mettant `RUN_EXTENSIONS = True` et mettre les résultats en annexe. Les équipements et les thèmes des avis, également cités comme pistes, demandent de construire des variables par logement et ne sont pas inclus.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 289}
+#| executionInfo: {status: ok, timestamp: 1796381171004, user_tz: -60, elapsed: 84, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 5 - Evaluation on the test set (the test set is used only here)
+global_pred = np.full(len(test), train['log_price'].median())     # no-information reference : same price for everyone
+preds = {'Global median': global_pred,
+         'Naive benchmark': naive_predict(train, test),
+         'Linear regression': lin_model.predict(X_test),
+         'Random forest': rf_model.predict(X_test)}
+preds.update(extra_preds)
+
+def get_metrics(name, log_true, log_pred, price_true):
+    """Errors on the log price, and errors in Swiss francs and in % of the price."""
+    abs_err = np.abs(np.exp(log_pred) - price_true)     # error in CHF
+    pct_err = abs_err / price_true                      # error in % of the observed price
+    return {'Model': name,
+            'MAE (log price)': np.mean(np.abs(log_pred - log_true)),
+            'R² (log price)': r2_score(log_true, log_pred),
+            'Median error (CHF)': np.median(abs_err),
+            'Mean error (CHF)': np.mean(abs_err),
+            'Median error (%)': np.median(pct_err),
+            'Within ±20 % (share)': np.mean(pct_err <= 0.20)}
+
+def results_table(preds, test):
+    rows = [get_metrics(name, test['log_price'].to_numpy(), p, test['price'].to_numpy()) for name, p in preds.items()]
+    out = pd.DataFrame(rows).set_index('Model')
+    out['Gain vs naive (median error)'] = 1 - out['Median error (CHF)'] / out.loc['Naive benchmark', 'Median error (CHF)']
+    out['Gain vs naive (error in %)'] = 1 - out['Median error (%)'] / out.loc['Naive benchmark', 'Median error (%)']
+    out['Gain vs global median (error in %)'] = 1 - out['Median error (%)'] / out.loc['Global median', 'Median error (%)']
+    return out
+
+fmt = {'MAE (log price)': '{:.3f}', 'R² (log price)': '{:.3f}', 'Median error (CHF)': '{:.1f}',
+       'Mean error (CHF)': '{:.1f}', 'Median error (%)': '{:.1%}', 'Within ±20 % (share)': '{:.1%}',
+       'Gain vs naive (median error)': '{:.1%}', 'Gain vs naive (error in %)': '{:.1%}',
+       'Gain vs global median (error in %)': '{:.1%}'}
+
+#report - Table 8
+t6 = results_table(preds, test)
+display(t6.style.format(fmt))
+```
+
+**Évaluation sur le jeu de test.** Pour chaque modèle, le tableau donne l'erreur absolue moyenne et le R² sur le logarithme du prix, l'erreur en CHF (médiane et moyenne), l'erreur relative médiane (en % du prix), la part des logements prédits à ±20 %, et le gain par rapport au repère naïf (en CHF et en % du prix) et à la médiane globale. Deux repères sont comparés : la médiane globale, qui prédit le même prix pour tous les logements, et le repère naïf, qui utilise le type de logement et la capacité. Nous privilégions les médianes, moins sensibles aux prix extrêmes.
+
+**Observations.** Les deux modèles font mieux que le repère naïf sur le logarithme du prix : erreur de 0,303 (régression) et 0,307 (forêt), contre 0,330 (naïf), soit environ 8 % et 7 % de moins. L'erreur moyenne en CHF baisse aussi (87,9 CHF pour le naïf, 76,7 pour la régression, 78,9 pour la forêt) et le R² passe de 0,493 à 0,609 et 0,599. En revanche, l'erreur médiane en CHF ne baisse pas : 37,6 CHF pour le naïf, 38,7 pour la régression et 37,9 pour la forêt. Les modèles améliorent donc surtout les grosses erreurs, pas le logement typique. En % du prix, la forêt est la plus précise (23,1 %, contre 26,2 % pour la régression et 27,4 % pour le naïf). Le repère naïf est lui-même exigeant : son erreur relative médiane (27,4 %) est déjà 19 % plus faible que celle de la médiane globale (33,9 %, R² proche de 0). Le type de logement et la capacité expliquent donc déjà l'essentiel du prix, et les modèles n'ajoutent qu'un gain limité par-dessus.
+
+**Recommandation (à discuter).** Rapporter à la fois les médianes et les moyennes et expliquer que le gain des modèles porte surtout sur les logements chers.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796380099645, user_tz: -60, elapsed: 166, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 6 - Is the prediction adequate ? (the two conditions were fixed before running the models)
+# The best model is chosen on the TRAIN set (mean MAE in cross-validation), not on the test set
+cv_mae = {'Linear regression': -cross_val_score(lin_model, X_train, y_train, cv=cv_folds,
+                                                scoring='neg_mean_absolute_error').mean(),
+          'Random forest': -rf_search.best_score_}
+best = min(cv_mae, key=cv_mae.get)
+print("Cross-validation MAE (log price) :", {k: round(v, 3) for k, v in cv_mae.items()})
+
+models_only = t6.drop(index=['Global median', 'Naive benchmark'])
+error_best = models_only.loc[best, 'Median error (%)']
+gain_best = models_only.loc[best, 'Gain vs naive (median error)']          # condition 2 as fixed in advance (CHF)
+gain_best_pct = models_only.loc[best, 'Gain vs naive (error in %)']        # same gain measured in % (for information)
+
+print(f"Best model (lowest CV error) : {best}")
+print(f"Condition 1 - median error <= {THRESHOLD_ERROR:.0%} of the price : {error_best:.1%} -> {'met' if error_best <= THRESHOLD_ERROR else 'NOT met'}")
+print(f"Condition 2 - at least {THRESHOLD_GAIN:.0%} lower than the naive benchmark : {gain_best:.1%} -> {'met' if gain_best >= THRESHOLD_GAIN else 'NOT met'}")
+print(f"   (same gain measured in % of the price, for information : {gain_best_pct:.1%})")
+adequate = (error_best <= THRESHOLD_ERROR) and (gain_best >= THRESHOLD_GAIN)
+print("=> The prediction is", "ADEQUATE" if adequate else "NOT adequate", "according to our criteria")
+```
+
+**Verdict : la prédiction est-elle adéquate ?** Nous appliquons les deux conditions fixées avant de lancer les modèles au meilleur des deux modèles. Ce modèle est choisi sur le jeu d'entraînement, par validation croisée (erreur absolue moyenne sur le logarithme du prix), et non sur le jeu de test, afin que le test ne serve qu'à évaluer.
+
+**Observations.** Le meilleur modèle selon la validation croisée est la forêt aléatoire (erreur de 0,311, contre 0,323 pour la régression). La condition 1 est remplie de justesse : l'erreur relative médiane est de 23,1 %, pour un seuil de 25 %. La condition 2 n'est pas remplie : l'erreur médiane en CHF est de 0,9 % plus élevée que celle du repère naïf, au lieu d'être au moins 20 % plus faible. Cette condition reste mesurée en CHF, comme fixé à l'avance. À titre d'information, le gain mesuré en % du prix serait de 15,8 %, donc également sous 20 %. Selon nos critères, la prédiction n'est pas adéquate.
+
+**Recommandation (à discuter).** Garder les seuils tels qu'ils ont été fixés. Si le groupe décide de les modifier après avoir vu ces résultats, il faut le dire clairement dans le rapport.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796380102103, user_tz: -60, elapsed: 22, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# # Step 7 - Does the random forest predict better than the linear regression ?
+# Paired comparison : both models predict the same test listings, so we compare their errors listing by listing.
+# Main criterion (fixed in advance) : mean absolute error on the log price. Confidence level : 95 %.
+def paired_comparison(log_true, pred_a, pred_b, hosts, n_boot=2000, seed=SEED):
+    """diff > 0 means that model B has a smaller error than model A. Bootstrap on HOSTS (listings of a host are not independent)."""
+    err_a = np.abs(pred_a - log_true)
+    err_b = np.abs(pred_b - log_true)
+    diff = err_a - err_b
+    df_d = pd.DataFrame({'host': np.asarray(hosts), 'diff': diff})
+    host_sum = df_d.groupby('host')['diff'].agg(['sum', 'count'])
+    rng = np.random.default_rng(seed)
+    n_h = len(host_sum)
+    idx = rng.integers(0, n_h, size=(n_boot, n_h))
+    boot = host_sum['sum'].to_numpy()[idx].sum(axis=1) / host_sum['count'].to_numpy()[idx].sum(axis=1)
+    low, high = np.percentile(boot, [2.5, 97.5])
+    p_value = wilcoxon(diff).pvalue          # indicative only : assumes independent listings
+    return err_a.mean(), err_b.mean(), diff.mean(), low, high, p_value
+
+mae_lin, mae_rf, diff_mean, ci_low, ci_high, p_value = paired_comparison(
+    y_test.to_numpy(), preds['Linear regression'], preds['Random forest'], test['host_id'])
+
+print(f"MAE (log price) - linear regression : {mae_lin:.3f}")
+print(f"MAE (log price) - random forest     : {mae_rf:.3f}")
+print(f"Relative reduction of the error with the random forest : {diff_mean / mae_lin:.1%}")
+print(f"Mean difference : {diff_mean:.4f} | 95 % confidence interval : [{ci_low:.4f} ; {ci_high:.4f}] | Wilcoxon p-value : {p_value:.3f}")
+if ci_low > 0:
+    print("=> The random forest has a significantly lower error than the linear regression (95 % interval above 0).")
+elif ci_high < 0:
+    print("=> The linear regression has a significantly lower error than the random forest (95 % interval below 0).")
+else:
+    print("=> No clear difference between the two models according to the interval (it contains 0).")
+if (ci_low > 0 or ci_high < 0) != (p_value < 0.05):
+    print("   Warning : the interval and the Wilcoxon test do not agree (borderline result) : report both.")
+```
+
+**La forêt aléatoire prédit-elle mieux que la régression linéaire ?** Les deux modèles prédisent les mêmes logements du test : nous comparons leurs erreurs logement par logement. Les annonces d'un même hôte ne sont pas indépendantes (47 % des annonces appartiennent à des hôtes qui en ont plusieurs). L'intervalle de confiance à 95 % de la différence moyenne est donc calculé par bootstrap sur les hôtes et non sur les annonces. Le test de Wilcoxon (bilatéral) est donné à titre indicatif, car il suppose des annonces indépendantes. Si l'intervalle contient 0, la différence n'est pas significative.
+
+**Observations.** L'erreur absolue moyenne sur le logarithme du prix est de 0,303 pour la régression et de 0,307 pour la forêt (différence moyenne de −0,004). L'intervalle de confiance à 95 % obtenu par bootstrap sur les hôtes est [−0,028 ; 0,021] et la p-value de Wilcoxon, indicative, est de 0,43. Sur ce découpage, il n'y a pas de différence claire entre les deux modèles. Comme le résultat d'un seul découpage peut dépendre du tirage, la conclusion s'appuie sur les 10 découpages de l'étape 8.
+
+**Recommandation (à discuter).** Ne pas conclure sur un seul découpage et s'appuyer sur l'étape 8.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 552}
+#| executionInfo: {status: ok, timestamp: 1796380119238, user_tz: -60, elapsed: 13775, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 8 - Robustness to the split : the whole evaluation is repeated with 10 different train/test splits
+# (the hyperparameters found in step 4 are kept, they are not tuned again for each split)
+rows = []
+for s in range(10):
+    tr_i, te_i, _, _ = make_split(data_all, seed=s)
+    tr = data_all.iloc[tr_i].reset_index(drop=True)
+    te = data_all.iloc[te_i].reset_index(drop=True)
+    lin_s = clone(lin_model).fit(tr[features], tr['log_price'])
+    rf_s = clone(rf_model).fit(tr[features], tr['log_price'])
+    t_s = results_table({'Global median': np.full(len(te), tr['log_price'].median()),
+                         'Naive benchmark': naive_predict(tr, te),
+                         'Linear regression': lin_s.predict(te[features]),
+                         'Random forest': rf_s.predict(te[features])}, te)
+    best_s = t_s.drop(index='Naive benchmark')['Median error (%)'].idxmin()
+    rows.append({'Split': s,
+                 'MAE naive': t_s.loc['Naive benchmark', 'MAE (log price)'],
+                 'MAE linear': t_s.loc['Linear regression', 'MAE (log price)'],
+                 'MAE forest': t_s.loc['Random forest', 'MAE (log price)'],
+                 'Best model': best_s,
+                 'Median error (%) best': t_s.loc[best_s, 'Median error (%)'],
+                 'Gain vs naive best': t_s.loc[best_s, 'Gain vs naive (median error)']})
+t_splits = pd.DataFrame(rows).set_index('Split')
+t_splits['Both conditions met'] = ((t_splits['Median error (%) best'] <= THRESHOLD_ERROR) &
+                                   (t_splits['Gain vs naive best'] >= THRESHOLD_GAIN))
+
+print("Results on the test set for each split")
+display(t_splits.round(3))
+print("Mean and standard deviation over the 10 splits")
+display(t_splits.drop(columns=['Best model', 'Both conditions met']).agg(['mean', 'std']).round(3))
+print("The random forest has a lower MAE than the linear regression in",
+      (t_splits['MAE forest'] < t_splits['MAE linear']).sum(), "splits out of 10")
+print("The two conditions of adequacy are met in", t_splits['Both conditions met'].sum(), "splits out of 10")
+```
+
+**Robustesse au découpage.** Le jeu de test ne contient que 173 logements : nous répétons donc l'évaluation avec 10 découpages différents (les paramètres de la forêt trouvés à l'étape 4 sont conservés). Le tableau indique aussi, pour chaque découpage, si les deux conditions d'adéquation sont remplies.
+
+**Observations.** La forêt a une erreur plus faible que la régression dans 7 découpages sur 10, mais l'écart moyen est petit : 0,309 contre 0,318, avec des écarts-types de 0,016 et 0,025. Les deux modèles font mieux que le repère naïf (0,326 en moyenne). Pour le meilleur modèle de chaque découpage, l'erreur relative médiane est de 23,9 % en moyenne (écart-type de 2,8 points) et la condition 1 est remplie dans 6 découpages sur 10. Le gain par rapport au repère naïf est de 6,8 % en moyenne (écart-type de 6,1 points) : il n'atteint 20 % que dans un découpage (22,4 %), donc les deux conditions ne sont remplies que 1 fois sur 10.
+
+**Recommandation (à discuter).** Baser la conclusion sur ces 10 découpages plutôt que sur un seul : la forêt est légèrement meilleure en moyenne, sans différence nette, et la prédiction n'est pas adéquate selon nos critères.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 419}
+#| executionInfo: {status: ok, timestamp: 1796381170922, user_tz: -60, elapsed: 135761, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 9 - Robustness to extreme prices : the whole procedure is run again without the 1% most expensive listings
+def run_pipeline(data, seed=SEED):
+    """Split, tuning and evaluation on a given table of listings."""
+    tr_i, te_i, pg, grp = make_split(data, seed)
+    tr = data.iloc[tr_i].reset_index(drop=True)
+    te = data.iloc[te_i].reset_index(drop=True)
+    folds = make_cv_folds(pg, grp, tr_i, seed)
+    lin = clone(lin_model).fit(tr[features], tr['log_price'])
+    search = GridSearchCV(clone(rf_pipe), rf_grid, cv=folds, scoring='neg_mean_absolute_error', n_jobs=-1)
+    search.fit(tr[features], tr['log_price'])
+    p = {'Global median': np.full(len(te), tr['log_price'].median()),
+         'Naive benchmark': naive_predict(tr, te),
+         'Linear regression': lin.predict(te[features]),
+         'Random forest': search.best_estimator_.predict(te[features])}
+    return results_table(p, te), p, te
+
+t6_sans, preds_sans, test_sans = run_pipeline(data_sans)
+
+#report - Table 9
+main_models = ['Naive benchmark', 'Linear regression', 'Random forest']
+t7 = pd.concat({'All listings': t6.loc[main_models], 'Without the 1% most expensive': t6_sans.loc[main_models]}, names=['Sample'])
+print(f"Test set : {len(test)} listings (all) | {len(test_sans)} listings (without the 1% most expensive)")
+display(t7.style.format(fmt))
+```
+
+**Robustesse aux prix extrêmes.** Comme pour la RQ1, toute la procédure est refaite sans le 1 % de logements les plus chers (les jeux de test ne contiennent pas exactement les mêmes logements : 173 et 180).
+
+**Observations.** Sans les prix extrêmes, les trois modèles sont presque indiscernables : erreur de 0,285 (forêt), 0,287 (régression) et 0,288 (naïf), et erreurs relatives médianes de 21 à 22,5 %. Le R² de la régression (0,398) est même inférieur à celui du repère naïf (0,429). Le gain des modèles observé avec tous les logements vient donc surtout des prix très élevés, et les caractéristiques de la RQ1 apportent peu pour prédire les logements « ordinaires » au-delà du type et de la capacité.
+
+**Recommandation (à discuter).** Le traitement des prix extrêmes, non encore tranché par le groupe, modifie la lecture de la RQ3 : à décider avant de rédiger et à mentionner dans le rapport.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 512}
+#| executionInfo: {status: ok, timestamp: 1796380226378, user_tz: -60, elapsed: 484, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 10 - Predicted vs observed log price on the test set
+#report - Figure 14
+fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True)
+lims = [min(y_test.min(), min(p.min() for p in preds.values())) - 0.1,
+        max(y_test.max(), max(p.max() for p in preds.values())) + 0.1]
+for ax, name in zip(axes, ['Linear regression', 'Random forest']):
+    ax.scatter(y_test, preds[name], alpha=0.4, s=14, color='#4C72B0')
+    ax.plot(lims, lims, color='black', linestyle='--', label='Perfect prediction')
+    ax.set_title(name)
+    ax.set_xlabel('Observed log(price in CHF)')
+    ax.set_ylabel('Predicted log(price in CHF)')
+    ax.legend()
+fig.suptitle('Predicted vs observed log price (test set)')
+plt.tight_layout()
+plt.show()
+```
+
+**Prix prédit et prix observé.** Chaque point est un logement du jeu de test. Plus les points sont proches de la ligne pointillée, meilleure est la prédiction.
+
+**Observations.** Pour la grande majorité des logements (log du prix entre 4 et 6, soit environ 55 à 400 CHF), les points sont répartis autour de la ligne, avec une dispersion assez large pour les deux modèles. Les logements les plus chers (log supérieur à 7,4, soit plus de 1 600 CHF environ) sont fortement sous-estimés par les deux modèles, avec des prix prédits entre 6 et 7. Un logement à environ 700 CHF est aussi prédit à environ 165 CHF.
+
+**Recommandation (à discuter).** Mentionner que les modèles ne captent pas le segment très haut de gamme : les caractéristiques disponibles (capacité, type, localisation) ne décrivent ni la qualité ni les services.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 812}
+#| executionInfo: {status: ok, timestamp: 1796380248598, user_tz: -60, elapsed: 13801, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 11 - Which characteristics matter for the prediction ? Permutation importance on the test set
+# We shuffle a variable (or a family of variables together) and measure how much the error increases :
+# the more the error increases, the more the model relies on this variable.
+families = {'Size': ['accommodates', 'bedrooms', 'bathrooms'],
+            'Room type': ['room_type'],
+            'Location': ['dist_center_km', 'commune_grp']}
+
+def family_importance(model, X, y, families, n_repeats=30, seed=SEED):
+    rng = np.random.default_rng(seed)
+    base = np.mean(np.abs(model.predict(X) - y))
+    rows = []
+    for fam, cols in families.items():
+        increases = []
+        for _ in range(n_repeats):
+            Xp = X.copy()
+            perm = rng.permutation(len(X))
+            for c in cols:                              # same shuffle for all the columns of the family
+                Xp[c] = X[c].to_numpy()[perm]
+            increases.append(np.mean(np.abs(model.predict(Xp) - y)) - base)
+        rows.append({'Family': fam, 'Increase in MAE (log price)': np.mean(increases), 'Std': np.std(increases)})
+    return pd.DataFrame(rows).set_index('Family')
+
+imp_rf = family_importance(rf_model, X_test, y_test, families)
+imp_lin = family_importance(lin_model, X_test, y_test, families)
+
+#report - Figure 15
+imp = pd.DataFrame({'Random forest': imp_rf['Increase in MAE (log price)'],
+                    'Linear regression': imp_lin['Increase in MAE (log price)']}).sort_values('Random forest')
+ax = imp.plot.barh(figsize=(8, 4), color=['#4C72B0', '#DD8452'])
+ax.set_xlabel('Increase in MAE (log price) when the family is shuffled')
+ax.set_ylabel('Family of variables')
+ax.set_title('Importance of the families of variables (test set)')
+plt.tight_layout()
+plt.show()
+display(pd.concat({'Random forest': imp_rf, 'Linear regression': imp_lin}, axis=1).round(3))
+
+# Importance of each variable taken separately (random forest)
+perm = permutation_importance(rf_model, X_test, y_test, n_repeats=30, random_state=SEED,
+                              scoring='neg_mean_absolute_error')
+t_perm = pd.DataFrame({'Increase in MAE (log price)': perm.importances_mean,
+                       'Std': perm.importances_std}, index=X_test.columns).sort_values('Increase in MAE (log price)', ascending=False)
+display(t_perm.round(3))
+```
+
+**Importance des variables.** Pour savoir sur quoi s'appuie chaque modèle, nous mélangeons au hasard les valeurs d'une famille de variables dans le jeu de test et nous mesurons de combien l'erreur augmente : plus elle augmente, plus le modèle en dépend. Les familles sont celles de la RQ1 (taille, type de logement, localisation).
+
+**Observations.** Le classement est le même que dans la RQ1 et le même pour les deux modèles : la taille compte le plus (augmentation de l'erreur de 0,162 pour la forêt et de 0,166 pour la régression), puis le type de logement (0,072 et 0,062), puis la localisation (0,017 et 0,015). La forêt ne donne donc pas plus de poids à la localisation que la régression. Variable par variable (forêt), le type de logement (0,069) et la capacité (0,063) dominent, suivis des salles de bain (0,035), des chambres (0,023) et de la distance au centre (0,017). La commune n'apporte rien une fois la distance prise en compte (−0,001). Les variables de taille étant corrélées entre elles, l'importance de chacune est un peu sous-estimée : la lecture par famille est plus fiable.
+
+**Recommandation (à discuter).** Écrire que l'analyse de la prédiction confirme la réponse de la RQ1. La commune pourrait être retirée du modèle de prédiction, mais nous la gardons pour rester comparables à la RQ1.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 463}
+#| executionInfo: {status: ok, timestamp: 1796380264394, user_tz: -60, elapsed: 9731, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 12 - Shape of the effects found by the random forest (partial dependence on the train set)
+#report - Figure 16
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
+PartialDependenceDisplay.from_estimator(rf_model, X_train, ['accommodates', 'dist_center_km'],
+                                        kind='average', ax=axes, line_kw={'color': '#4C72B0'})
+axes[0].set(xlabel='Capacity (guests)', ylabel='Predicted log(price in CHF)')
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='Predicted log(price in CHF)')
+fig.suptitle('Random forest : average effect of capacity and distance on the predicted log price')
+plt.tight_layout()
+plt.show()
+```
+
+**Forme des effets trouvés par la forêt.** Les courbes montrent le prix prédit en moyenne pour chaque valeur de la capacité et de la distance, toutes les autres caractéristiques étant moyennées. Une courbe qui se plie indique un effet non linéaire, que la régression linéaire ne peut pas représenter.
+
+**Observations.** Le prix prédit augmente avec la capacité, de façon lente entre 1 et 3 personnes puis plus nette entre 3 et 6 (environ +0,5 sur le logarithme entre 1 et 6 personnes, soit environ +65 %), puis reste stable de 6 à 8 personnes, ce qui est cohérent avec ce qui est observé dans la partie exploratoire. Pour la distance au centre, le prix prédit baisse de façon progressive d'environ 15 % entre 1 et 5 km, puis reste stable au-delà (valeurs lues sur le graphique, approximatives). La courbe est irrégulière près du centre, où quelques logements pèsent beaucoup : il ne faut pas interpréter ses pics.
+
+**Recommandation (à discuter).** Mentionner le palier de la capacité et la baisse modérée avec la distance. Ces effets non linéaires n'améliorent pas nettement les prédictions de la forêt par rapport à la régression (étapes 7 et 8).
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 983}
+#| executionInfo: {status: ok, timestamp: 1796380283441, user_tz: -60, elapsed: 71, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Step 13 - Where does the best model make its largest errors ?
+best_pred = preds[best]
+seg = test.assign(pred_price=np.exp(best_pred))
+seg['abs_error_chf'] = (seg['pred_price'] - seg['price']).abs()
+seg['error_pct'] = seg['abs_error_chf'] / seg['price']
+
+frames = {}
+for col, label in [('room_type', 'Room type'), ('cap_grp', 'Capacity (guests)'), ('commune_grp', 'Municipality')]:
+    frames[label] = seg.groupby(col).agg(Listings=('price', 'size'),
+                                         **{'Median error (%)': ('error_pct', 'median'),
+                                            'Median error (CHF)': ('abs_error_chf', 'median')})
+#report - Table 8
+t8 = pd.concat(frames, names=['Segment', 'Group'])
+print(f"Errors of the best model ({best}) by segment, test set")
+display(t8.style.format({'Median error (%)': '{:.1%}', 'Median error (CHF)': '{:.1f}'}))
+
+print("The 10 largest errors")
+display(seg.sort_values('abs_error_chf', ascending=False)
+           [['id', 'price', 'pred_price', 'room_type', 'accommodates', 'abs_error_chf']].head(10).round(1))
+```
+
+**Où le meilleur modèle se trompe-t-il ?** Le tableau donne l'erreur médiane de la forêt par type de logement, par capacité et par commune. La liste des 10 plus grandes erreurs permet de repérer les logements particuliers.
+
+**Observations.** L'erreur relative médiane est plus élevée pour les chambres privées (26,8 %) que pour les logements entiers (22,0 %), mais plus faible en CHF (26,2 contre 42,4 CHF) car ces logements sont moins chers. Selon la capacité, elle va de 19,5 % (5 à 6 personnes) à 52,9 % pour les logements de 7 personnes et plus, qui sont seulement 4. Dans la commune de Genève (127 logements), elle est de 20,9 %. Les autres communes comptent entre 1 et 21 logements dans le test, leurs chiffres ne sont pas interprétables. Neuf des 10 plus grandes erreurs concernent des logements entiers, et les cinq premières sont des logements chers sous-estimés (par exemple 2 283 CHF prédit à 346 CHF, et 2 282,5 CHF prédit à 631 CHF). Un logement de 8 personnes à 155,9 CHF est au contraire surestimé (prédit à 332 CHF), ce qui suggère une annonce atypique.
+
+**Recommandation (à discuter).** Présenter ces résultats comme une limite : les erreurs se concentrent sur les logements très chers et très grands, mal décrits par les variables disponibles.
+
+**Conclusion RQ3.**
+- **Les caractéristiques de la RQ1 prédisent-elles le prix ?** En partie. Les modèles réduisent l'erreur sur le logarithme du prix (environ 7 à 8 % de moins que le repère naïf) et l'erreur moyenne en CHF, mais l'erreur du logement typique reste de l'ordre de 23 à 26 % du prix et n'est pas meilleure que celle du repère naïf. Selon nos critères, la prédiction n'est pas adéquate : la condition 2 n'est remplie que dans 1 découpage sur 10.
+- **La forêt aléatoire prédit-elle mieux que la régression linéaire ?** Pas nettement. Elle a une erreur légèrement plus faible dans 7 découpages sur 10 (0,309 contre 0,318 en moyenne), mais sur le découpage principal l'intervalle de confiance contient 0 (p = 0,43), et sans les prix extrêmes les modèles sont presque indiscernables.
+- **Quelles caractéristiques comptent ?** Le même classement que dans la RQ1 : la taille, puis le type de logement, puis la localisation.
+- **Limites.** Un seul prix par logement, jeu de test petit (173 logements) et variable d'un découpage à l'autre, gain des modèles concentré sur les prix extrêmes, caractéristiques non observées (qualité, photos, équipements), erreurs surtout sur les logements chers et grands.
+
+# Data cleaning - reviews
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796136990623, user_tz: -60, elapsed: 1487, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 629}
+df_reviews = pd.read_csv(data_path / "reviews.csv")
+display(df_reviews.head())
+display(df_reviews.tail())
+display(df_reviews.info())
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796137000399, user_tz: -60, elapsed: 173, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 204}
+df_reviews_essentials = df_reviews[['listing_id',
+                                    'date',
+                                    'comments']]
+df_reviews_essentials.head()
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796137003830, user_tz: -60, elapsed: 4, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Converting the 'date' column to datetime
+df_reviews_essentials['date'] = pd.to_datetime(df_reviews_essentials['date'])
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796137005296, user_tz: -60, elapsed: 38, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 210}
+# Removal of observations with empty or null comments
+print(f"Number of comments before cleaning : {len(df_reviews_essentials)}")
+
+df_reviews_essentials = df_reviews_essentials.dropna(subset=['comments'])
+
+df_reviews_cleaned = df_reviews_essentials[df_reviews_essentials['comments'].str.strip() != ""].copy()
+
+print(f"Number of comments after cleaning : {len(df_reviews_cleaned)}")
+
+# Converting 'comments' to string
+# Report - Table 2
+df_reviews_cleaned['comments'] = df_reviews_cleaned['comments'].astype('string')
+display(df_reviews_cleaned.dtypes)
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796137007974, user_tz: -60, elapsed: 28, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 397}
+# Filter the reviews to keep only those properties listed in 'df_listing_cleaned'
+df_reviews_cleaned = df_reviews_cleaned[df_reviews_cleaned['listing_id'].isin(df_listing_cleaned['id'])].copy()
+
+# Displaying information
+print(f"Number of comments before filtering : {len(df_reviews_essentials)}")
+print(f"Number of comments after filtering : {len(df_reviews_cleaned)}")
+display(df_reviews_cleaned.head())
+
+df_reviews_cleaned.dtypes
+```
+
+Data preparation
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796137012727, user_tz: -60, elapsed: 762, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Merging the 'reviews' and 'listing' datasets
+df_reviews_cleaned = df_reviews_cleaned.rename(columns={'listing_id': 'id'})
+
+df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='left')
+display(df_reviews_merged.head())
+display(df_reviews_merged.tail())
+display(df_reviews_merged.shape)
+```
+
+Tests to know what to do with the reviews
+
+
+```{python}
+# Report - Table 5
+# Language detection, using the langdetect library
+def detect_language(text):
+    try:
+        return detect(text)
+    except:
+        return 'unknown'
+
+df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
+
+print(df_reviews_merged['language'].value_counts())
+```
+
+```{python}
+print("Nombre d'observations :", len(df_reviews_merged))
+print("Somme des langues :", df_reviews_merged['language'].value_counts().sum())
+```
+
+```{python}
+display(df_reviews_merged.head())
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1794839440006, user_tz: -60, elapsed: 58, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Multilingual model for sentence segmentation
+nlp = spacy.blank("xx")
+nlp.add_pipe("sentencizer")
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1794839460874, user_tz: -60, elapsed: 20864, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Each sentence will be stored along with the property ID and its details, enabling us subsequently to identify the topics covered in each sentence
+sentence_data=[]
+
+for index, row in df_reviews_merged.iterrows():
+    document = nlp(row['comments'])
+
+    for sentence in document.sents:
+        sentence_data.append({
+            'id': row['id'],
+            'sentence': sentence.text,
+            'price': row['price'],
+            'room_type': row['room_type'],
+            'bedrooms': row['bedrooms'],
+            'bathrooms': row['bathrooms'],
+            'neighbourhood_cleansed': row['neighbourhood_cleansed']
+        })
+
+df_sentences = pd.DataFrame(sentence_data)
+
+print(df_sentences.head())
+print("Number of sentences :", len(df_sentences))
+```
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1794839466443, user_tz: -60, elapsed: 5562, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Vectorisation using TF-IDF
+# Creating the vectoriser
+tfidf = TfidfVectorizer(
+    lowercase=True,
+    stop_words=None,
+    ngram_range=(1, 2),
+    min_df=5,
+    max_df=0.90
+)
+
+# Converting sentences into numerical vectors
+tfidf_matrix = tfidf.fit_transform(df_sentences['sentence'])
+
+print("Matrix shape :", tfidf_matrix.shape)
+```
+
+Notes pour nous :
+
+ngram_range=(1, 2) : prend en compte les mots seuls et les combinaisons de deux mots, par exemple « emplacement » et « centre ville ».
+
+min_df=5 : ignore les termes présents dans moins de cinq phrases.
+
+max_df=0.90 : ignore les termes présents dans plus de 90 % des phrases.
+
+stop_words=None : on évite ici de supprimer uniquement les stopwords anglais, puisque les commentaires peuvent être multilingues
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1794839466494, user_tz: -60, elapsed: 48, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/}
+# Identifying the most important terms using the average TF-IDF score for each term across all sentences
+
+# Calculating the average score for each term
+mean_tfidf = np.asarray(tfidf_matrix.mean(axis=0)).flatten()
+
+# Association of scores with terms
+terms = tfidf.get_feature_names_out()
+
+df_terms = pd.DataFrame({
+    'Term': terms,
+    'TF_IDF': mean_tfidf
+})
+
+# Sorting terms by importance
+df_terms = df_terms.sort_values(
+    by='TF_IDF',
+    ascending=False
+)
+
+print(df_terms.head(30))
+```
+
+```{python}
+# Identifying themes using embeddings and cosine similarity
+# Categories
+categories = {
+    'location': 'The location, neighbourhood, proximity to the city centre and public transport',
+    'cleanliness': 'The cleanliness, hygiene and tidiness of the accommodation',
+    'bedrooms': 'The bedrooms, beds, sleeping comfort and available space',
+    'bathrooms': 'The bathrooms, showers and toilets',
+    'amenities': 'The amenities, kitchen, wifi and equipment available',
+    'host': 'The host, friendliness, helpfulness and communication',
+    'check_in': 'The check-in process, arrival, keys and access to the accommodation',
+    'noise': 'Noise, quietness and sound insulation',
+    'value_for_money': 'The price, affordability and value for money'
+}
+
+category_names = list(categories.keys())
+category_descriptions = list(categories.values())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 152, referenced_widgets: [bcd6b0fb3ee94277a85c07a19b935c6b, 274bb9d98a1842d48e39a544f2fdc9c2, 2722b5d6ad874d00a1599d18d3930980, be5ab7a7a4394010a75b96e33f40ea76, c34d14576d2540efb9f6b0babefd49c0, 6842991fb90d42fdaca7fdcbe595379c, b8e3bbe664fe41c1a70417e6857c6e88, bf1579227c2a4051a61781d74730b2af, 97c826bf8c2949fc89f5deae48c5ee52, bb7f756e54e14c96a64af817633a1b69, 957a517f8fac4928bbabf3896dba7679, 47cc9bc2d0984027a608de85fddf8b24, 89eab602f03548fe82bf9ed1de860c4e, c4ccbe6cf79745ff890e9a5202678b68, 26146d68e25a43b7958582efa0faf706, 1b9c3123a17644f3bcd8148c3fba0bc9, 73964f7c379244ed8d08300cd58108bd, 3cc147f87bf5414ba432288725456c64, c3a639125aa24169b993a5204ff93cfa, 97b41695a335478d81f38ec710d79f60, eefd3a1ceb8c4d23b77cac80357f2ff6, b783ec3de87945b5853a3610095a004d]}
+#| executionInfo: {status: ok, timestamp: 1794843282397, user_tz: -60, elapsed: 3815856, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Calculation of embeddings
+
+# Loading the multilingual model
+model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+
+# Converting sentences into embeddings
+sentence_embeddings = model.encode(df_sentences['sentence'].tolist(), show_progress_bar=True, batch_size=64)
+
+# Converting categories into embeddings
+category_embeddings = model.encode(category_descriptions)
+
+print(sentence_embeddings.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1794843282899, user_tz: -60, elapsed: 494, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Cosine similarity calculation
+# Comparing each sentence with the different categories
+similarities = cosine_similarity(sentence_embeddings, category_embeddings)
+
+# Creating a DataFrame containing the scores
+df_similarity = pd.DataFrame(similarities, columns=category_names, index=df_sentences.index)
+
+df_sentences = pd.concat([df_sentences, df_similarity], axis=1)
+
+print(df_sentences.head())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1794843282981, user_tz: -60, elapsed: 81, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Classifying the sentences by category
+# Finding the category with the highest score
+df_sentences['best_category'] = df_similarity.idxmax(axis=1)
+
+# Recording the corresponding score
+df_sentences['best_score'] = df_similarity.max(axis=1)
+
+# Minimum similarity threshold
+threshold = 0.35
+
+# Classify sentences that are too far apart as 'other'
+df_sentences.loc[
+    df_sentences['best_score'] < threshold,
+    'best_category'
+] = 'other'
+
+print(df_sentences['best_category'].value_counts())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {status: ok, timestamp: 1794843283504, user_tz: -60, elapsed: 521, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Report - Figure 12
+# Visualization the frequency of the categories
+category_frequency = (df_sentences['best_category'].value_counts().drop('other', errors='ignore'))
+
+category_frequency.plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Number of sentences')
+plt.ylabel('Category')
+plt.title('Most frequently discussed Airbnb aspects')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1794843284334, user_tz: -60, elapsed: 798, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Count the number of words in each sentence
+df_sentences['word_count'] = (df_sentences['sentence'].str.split().str.len())
+
+# Add up the words by category
+category_words = (df_sentences.groupby('best_category')['word_count'].sum().sort_values(ascending=False))
+
+# Calculate the proportion of each category
+category_share = (category_words / category_words.sum() * 100)
+df_category_share = pd.DataFrame({'Number of words': category_words, 'Share (%)': category_share})
+
+print(df_category_share)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {status: ok, timestamp: 1794843284691, user_tz: -60, elapsed: 344, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+# Report - Figure 13
+# View the section of the text
+df_category_share = df_category_share.drop('other', errors='ignore')
+
+df_category_share['Share (%)'].plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Share of words (%)')
+plt.ylabel('Category')
+plt.title('Share of review text by Airbnb aspect')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+Estimation de la place consacrée à chaque thème. Elle ne représente pas une mesure parfaite du contenu (une phrase peut contenir plusieurs thèmes) mais notre méthode n'attribue qu'une seule catégorie.
+
+# Data cleaning - calendar
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 620}
+#| executionInfo: {status: ok, timestamp: 1796564459394, user_tz: -60, elapsed: 2856, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+df_calendar = pd.read_csv(data_path / "calendar.csv")
+display(df_calendar.head())
+display(df_calendar.tail())
+display(df_calendar.info())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 206}
+#| executionInfo: {status: ok, timestamp: 1796564460263, user_tz: -60, elapsed: 27, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+df_calendar_essentials = df_calendar[['listing_id',
+                                    'date',
+                                    'available']]
+df_calendar_essentials.head()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796564462509, user_tz: -60, elapsed: 6, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Converting the 'date' column to datetime
+df_calendar_essentials['date'] = pd.to_datetime(df_calendar_essentials['date'])
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {status: ok, timestamp: 1796564463377, user_tz: -60, elapsed: 17, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Converting the 'available' column to boolean
+df_calendar_essentials['available'] = df_calendar_essentials['available'].map({'t': True, 'f': False})
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 436}
+#| executionInfo: {status: ok, timestamp: 1796564464883, user_tz: -60, elapsed: 65, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+# Keeping the accommodations listed in 'df_listing_cleaned' and the dates for March–April 2026
+df_calendar_cleaned = df_calendar_essentials[(df_calendar_essentials['listing_id'].isin(df_listing_cleaned['id'])) & (df_calendar_essentials['date'].between('2026-03-01', '2026-04-30'))].copy()
+
+# Displaying information
+print(f"Number of lines before filtering : {len(df_calendar_essentials)}")
+print(f"Number of lines after filtering : {len(df_calendar_cleaned)}")
+print(f"Number of individual accommodations : {df_calendar_cleaned['listing_id'].nunique()}")
+print(f"Period : {df_calendar_cleaned['date'].min()} au {df_calendar_cleaned['date'].max()}")
+
+display(df_calendar_cleaned.head())
+
+df_calendar_cleaned.dtypes
+```
+
+#Recommandation ChatGPT (à discuter)
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796564501635, user_tz: -60, elapsed: 104, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+df_availability = df_calendar_cleaned.groupby('listing_id').agg(
+    unavailable_rate=('available', lambda x: 1 - x.mean()),
+    number_of_days=('available', 'count')
+).reset_index()
+
+df_availability['unavailable_rate'] *= 100
+
+df_EDA_calendar = df_EDA.merge(
+    df_availability,
+    left_on='id',
+    right_on='listing_id',
+    how='left'
+)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 472}
+#| executionInfo: {status: ok, timestamp: 1796564516995, user_tz: -60, elapsed: 525, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+sns.regplot(
+    data=df_EDA_calendar,
+    x='log_price',
+    y='unavailable_rate',
+    lowess=True,
+    scatter_kws={'alpha': 0.3}
+)
+
+plt.title("Nightly price vs unavailability rate")
+plt.xlabel("Log price")
+plt.ylabel("Unavailability rate (%)")
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 464}
+#| executionInfo: {status: ok, timestamp: 1796564534205, user_tz: -60, elapsed: 712, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+daily_unavailability = (
+    1 - df_calendar_cleaned.groupby('date')['available'].mean()
+) * 100
+
+plt.figure(figsize=(12, 5))
+
+daily_unavailability.plot()
+
+plt.title("Daily unavailability rate")
+plt.xlabel("Date")
+plt.ylabel("Unavailability rate (%)")
+plt.tight_layout()
+plt.show()
+```
+
