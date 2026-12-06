@@ -1,0 +1,1743 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "---\n",
+        "title: Project Title\n",
+        "author:\n",
+        " - Name I, First Name I\n",
+        " - Name II, First Name II\n",
+        " - Name III, First Name III\n",
+        "institute: Name of the University\n",
+        "date: today\n",
+        "title-block-banner: \"#0095C8\" # chosen for the university of lausanne\n",
+        "toc-location: right\n",
+        "bibliography: references.bib\n",
+        "csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa.csl\n",
+        "format: \n",
+        "  ##############################################################################\n",
+        "  # Use the code below if you want to render html, otherwise just comment it out#\n",
+        "  html:\n",
+        "    # if you want to remove the table of contents, set this to false\n",
+        "    toc: true\n",
+        "    number-sections: true\n",
+        "    html-math-method: katex\n",
+        "    self-contained: true\n",
+        "    code-overflow: wrap\n",
+        "    code-fold: true      # Show code but FOLDED (collapsible) in HTML\n",
+        "    code-tools: true     # Add code tools dropdown menu\n",
+        "    echo: true           # Show code in HTML (but folded)\n",
+        "    include-in-header: # add custom css to make the text in the `</> Code` dropdown black\n",
+        "      text: |\n",
+        "        <style type=\"text/css\">\n",
+        "          .quarto-title-banner a {\n",
+        "            color: #000000;\n",
+        "          }\n",
+        "        </style>\n",
+        "  ##############################################################################\n",
+        "  # Use the code below if you want to render pdf, otherwise just comment it out#\n",
+        "  pdf:\n",
+        "       # wrapping the code also in the pdf (otherwise, it overflows)\n",
+        "    toc: false\n",
+        "    echo: false          # HIDE code completely in PDF\n",
+        "    include-in-header:\n",
+        "      text: |\n",
+        "        \\usepackage{fvextra}\n",
+        "        \\DefineVerbatimEnvironment{Highlighting}{Verbatim}{\n",
+        "          commandchars=\\\\\\{\\},\n",
+        "          breaklines, breaknonspaceingroup, breakanywhere\n",
+        "        }\n",
+        "  ##############################################################################\n",
+        "  # Use the code below if you want to render docx, otherwise just comment it out#\n",
+        "  docx: \n",
+        "    echo: false          # HIDE code completely in DOCX\n",
+        "  ##############################################################################\n",
+        "\n",
+        "jupyter: python3\n",
+        "abstract: |\n",
+        "  Mauvais jour\n",
+        "execute: \n",
+        "  warning: false\n",
+        "  # Note: echo setting is controlled per-format above (HTML, PDF, DOCX)\n",
+        "---\n",
+        "\n",
+        "<!-- These are your sections, sections/_quarto_guide.qmd should be deleted -->\n",
+        "\n",
+        "\n",
+        "# Introduction\n",
+        "\n",
+        "## Project Goals\n",
+        "Describe the main goals of the project, including the motivation behind the research and the key questions you aim to answer.\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Writing Tip: Make it Relevant\n",
+        "\n",
+        "Connect your project to real-world actuarial or insurance problems. For example, if analyzing claim data, explain how your insights could improve risk assessment or pricing strategies.\n",
+        ":::\n",
+        "\n",
+        "## Research Questions\n",
+        "- Question 1: ...\n",
+        "- Question 2: ...\n",
+        "- (Add as necessary)\n",
+        "\n",
+        "::: {.callout-important}\n",
+        "## Research Question Quality\n",
+        "\n",
+        "Good research questions are:\n",
+        "\n",
+        "- **Specific**: Clearly defined and focused\n",
+        "- **Measurable**: Can be answered with data\n",
+        "- **Relevant**: Connected to the project goals\n",
+        "- **Feasible**: Can be addressed with available data and methods\n",
+        ":::\n",
+        "\n",
+        "## Related Work\n",
+        "\n",
+        "Discuss relevant academic papers, methodologies, and prior research that informed your project. Include both domain-specific literature (actuarial science, insurance, finance) and methodological references (statistical methods, data science techniques).\n",
+        "\n",
+        "**Example structure:**\n",
+        "\n",
+        "- **Domain literature**: Academic papers on your topic (e.g., claims analysis, mortality modeling, risk assessment)\n",
+        "- **Methodological references**: Statistical methods or data science techniques you applied\n",
+        "- **Course materials**: @azizi2025dsas provides Python-based data science techniques for actuarial applications\n",
+        "- **Technical resources**: Books like @mckinney2022python and @vanderplas2016python for implementation details\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Academic Citations Recommended\n",
+        "\n",
+        "Your Related Work section can have **more value when including academic papers (further evidence)** from peer-reviewed journals or conference proceedings, not just books or course materials. Use Google Scholar, university library databases, or specialized actuarial journals to find relevant papers.\n",
+        "\n",
+        "**Recommended sources:**\n",
+        "\n",
+        "- Academic journals (Insurance: Mathematics and Economics, ASTIN Bulletin, Journal of Risk and Insurance)\n",
+        "- Conference papers (actuarial conferences, data science symposiums)\n",
+        "- Working papers from researchers in your field\n",
+        "\n",
+        "**Citation example**: \"@azizi2022realestate investigated multi-modal approaches to real estate rental price prediction, demonstrating that models combining tabular data with visual information (property images and satellite imagery) outperform traditional methods relying solely on structured features. Their supervised learning framework fused dedicated neural network branches for each data type, achieving superior performance on 11,105 Swiss rental listings.\" *(This reference is already in your `references.bib` file and can be cited as `@azizi2022realestate`)*\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-note}\n",
+        "## Citing Sources\n",
+        "\n",
+        "Always cite your sources properly! In Quarto, use `@citation_key` syntax. The bibliography will be automatically generated from the `references.bib` file.\n",
+        "\n",
+        "**Example**: `@azizi2025dsas` renders as: @azizi2025dsas\n",
+        "\n",
+        "Add entries to `references.bib` in [BibTeX](https://www.bibtex.com/g/bibtex-format/) format for all sources you cite (every article normally generates BibTeX, otherwise search an online tool that does it).\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-warning}\n",
+        "## Avoiding Plagiarism\n",
+        "\n",
+        "Make sure to cite all sources that informed your work, including:\n",
+        "\n",
+        "- Datasets (with URLs)\n",
+        "- Methods or techniques from papers or tutorials\n",
+        "- Code snippets adapted from online resources\n",
+        "- Inspiration from existing analyses\n",
+        "\n",
+        "When in doubt, cite it!\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-caution}\n",
+        "## Common Mistake\n",
+        "\n",
+        "Don't just list your research questions without context. Explain **why** each question matters and **how** it relates to your dataset and project goals.\n",
+        ":::\n",
+        "\n",
+        "# Data\n",
+        "\n",
+        "## Sources\n",
+        " \n",
+        "::: {.callout-important}\n",
+        "## Data Source Documentation\n",
+        "\n",
+        "Always include the **URL** where the data can be accessed. This is essential for reproducibility and evaluation. For example \"Data source: [Kaggle Insurance Dataset](https://www.kaggle.com/datasets/example)\"\". Also mention when the data was accessed.\n",
+        ":::\n",
+        "\n",
+        "## Description\n",
+        "Summarize the main features of the dataset, including the types of variables, their formats, and any relevant metadata.\n",
+        "\n",
+        "::: {.callout-note}\n",
+        "## Dataset Overview Template\n",
+        "\n",
+        "Provide a clear summary:\n",
+        "\n",
+        "- **Number of observations**: X rows\n",
+        "- **Number of variables**: Y columns\n",
+        "- **Time period**: Start date to end date\n",
+        "- **Geographic coverage**: Region/Country\n",
+        "- **Key variables**: List the most important variables for your analysis\n",
+        ":::\n",
+        "\n",
+        "## Data loading and preparation"
+      ],
+      "id": "8fc24df8"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: setup-imports\n",
+        "#| output: false\n",
+        "\n",
+        "from pathlib import Path\n",
+        "from IPython.display import display, Markdown, HTML\n",
+        "\n",
+        "import os\n",
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "import matplotlib.pyplot as plt\n",
+        "import seaborn as sns\n",
+        "\n",
+        "from scipy.stats import mannwhitneyu, kruskal\n",
+        "import statsmodels.formula.api as smf\n",
+        "from statsmodels.stats.outliers_influence import variance_inflation_factor\n",
+        "\n",
+        "import spacy\n",
+        "from langdetect import detect\n",
+        "from sklearn.feature_extraction.text import TfidfVectorizer\n",
+        "from sentence_transformers import SentenceTransformer\n",
+        "from sklearn.metrics.pairwise import cosine_similarity"
+      ],
+      "id": "setup-imports",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: load-data\n",
+        "\n",
+        "data_path = Path(\"../data/raw\")\n",
+        "\n",
+        "df_listing = pd.read_csv(data_path / \"listings.csv\")\n",
+        "df_reviews = pd.read_csv(data_path / \"reviews.csv\")\n",
+        "df_calendar = pd.read_csv(data_path / \"calendar.csv\")\n",
+        "\n",
+        "print(\"Listings:\", df_listing.shape)\n",
+        "print(\"Reviews:\", df_reviews.shape)\n",
+        "print(\"Calendar:\", df_calendar.shape)"
+      ],
+      "id": "load-data",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Data cleaning and feature engineering\n",
+        "\n",
+        "### Listings\n",
+        "\n",
+        "#### Initial observations on the data\n",
+        "\n",
+        "Note: we made the hypothesis that airbnbs owners and clients registered the right information (no mistakes when they set the price, the list of amenities or the neighbourhood)"
+      ],
+      "id": "7f734259"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563759731,
+          "user_tz": -60,
+          "elapsed": 67,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 568
+        }
+      },
+      "source": [
+        "df_listing.head()"
+      ],
+      "id": "ffb13cf5",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563760830,
+          "user_tz": -60,
+          "elapsed": 32,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 659
+        }
+      },
+      "source": [
+        "# Existing columns\n",
+        "display(df_listing.columns)\n",
+        "display(df_listing.shape)\n",
+        "print ('unique IDs, i.e. the number of Airbnbs')\n",
+        "display(df_listing['id'].nunique())"
+      ],
+      "id": "89643e51",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563761700,
+          "user_tz": -60,
+          "elapsed": 82,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 523
+        }
+      },
+      "source": [
+        "# Number of check-ins per month (note that prices are fixed for these dates)\n",
+        "df_listing.groupby(pd.to_datetime(df_listing['price_quote_checkin_date']).dt.to_period('M')).size().sort_index()"
+      ],
+      "id": "e5460218",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "#### Selecting the variables to be analysed"
+      ],
+      "id": "378b588b"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563762531,
+          "user_tz": -60,
+          "elapsed": 124,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 572
+        }
+      },
+      "source": [
+        "# The data frame df_lsiting_essentials is the df with only the needed columns\n",
+        "df_listing_essentials =df_listing[['id',\n",
+        "                   'hosts_time_as_host_years',\n",
+        "                   'hosts_time_as_host_months',\n",
+        "                   'host_is_superhost',\n",
+        "                   'neighbourhood_cleansed',\n",
+        "                   'latitude',\n",
+        "                   'longitude',\n",
+        "                   'room_type',\n",
+        "                   'accommodates',\n",
+        "                   'bathrooms',\n",
+        "                   'bedrooms',\n",
+        "                   'beds',\n",
+        "                   'amenities',\n",
+        "                   'price',\n",
+        "                   'price_quote_checkin_date',\n",
+        "                   'price_quote_checkout_date',\n",
+        "                   'number_of_reviews',\n",
+        "                   'review_scores_rating',\n",
+        "                   'review_scores_accuracy',\n",
+        "                   'review_scores_cleanliness',\n",
+        "                   'review_scores_checkin',\n",
+        "                   'review_scores_communication',\n",
+        "                   'review_scores_location',\n",
+        "                   'review_scores_value']]\n",
+        "display (df_listing_essentials.info())"
+      ],
+      "id": "9ea9665a",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "#### Data cleaning"
+      ],
+      "id": "c0c71fd6"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563763049,
+          "user_tz": -60,
+          "elapsed": 59,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 146
+        }
+      },
+      "source": [
+        "df_listing_essentials[[\"hosts_time_as_host_years\", \"hosts_time_as_host_months\"]].isna().sum()"
+      ],
+      "id": "ba7903b2",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563763446,
+          "user_tz": -60,
+          "elapsed": 39,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Merging the host_time variables\n",
+        "df_listing_essentials = df_listing_essentials.copy()\n",
+        "df_listing_essentials[\"hosts_time_as_host_months\"] += df_listing_essentials[\"hosts_time_as_host_years\"] * 12\n",
+        "df_listing_essentials.drop(columns=[\"hosts_time_as_host_years\"], inplace=True)"
+      ],
+      "id": "829800ed",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "For the price, we want to clean the column so numerical and NaN values remain"
+      ],
+      "id": "fbe035cc"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563764282,
+          "user_tz": -60,
+          "elapsed": 88,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Cleaning up the 'price' column: removing the $ sign and spaces\n",
+        "df_listing_essentials['price'] = df_listing_essentials['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False)\n",
+        "\n",
+        "# Conversion to float (non-numeric values will be converted to NaN)\n",
+        "df_listing_essentials['price'] = pd.to_numeric(df_listing_essentials['price'], errors='coerce')"
+      ],
+      "id": "04f8385b",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "We noticed as we were working on the EDA that we would need to create a variable price per person, as it will make the comparison easier"
+      ],
+      "id": "8e38e4ca"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563764943,
+          "user_tz": -60,
+          "elapsed": 4,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# New column for the price per person per night\n",
+        "position = df_listing_essentials.columns.get_loc(\"price\") + 1\n",
+        "df_listing_essentials.insert(position, \"price_per_person\", (df_listing_essentials[\"price\"] / df_listing_essentials[\"accommodates\"]).round(2))"
+      ],
+      "id": "eada5e61",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563765412,
+          "user_tz": -60,
+          "elapsed": 13,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# New columns for the log of the price and the price per person per night\n",
+        "df_listing_essentials.insert(position, \"log_price\", (np.log(df_listing_essentials['price']).round(4)))\n",
+        "\n",
+        "position2 = df_listing_essentials.columns.get_loc(\"price_per_person\") + 1\n",
+        "df_listing_essentials.insert(position2, \"log_price_per_person\", (np.log(df_listing_essentials['price_per_person']).round(4)))"
+      ],
+      "id": "e2b0119b",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563765738,
+          "user_tz": -60,
+          "elapsed": 31,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Converting the variable 'host_is_superhost' to boolean\n",
+        "df_listing_essentials['host_is_superhost'] = df_listing_essentials['host_is_superhost'].map({'t': True, 'f': False})"
+      ],
+      "id": "84043fb4",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563766036,
+          "user_tz": -60,
+          "elapsed": 21,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        }
+      },
+      "source": [
+        "# Converting the variable 'neigbourhood_cleansed' to category\n",
+        "df_listing_essentials['neighbourhood_cleansed'] = df_listing_essentials['neighbourhood_cleansed'].astype('category')\n",
+        "# List of municipalities\n",
+        "ncat = df_listing_essentials['neighbourhood_cleansed'].cat.categories\n",
+        "print(ncat)"
+      ],
+      "id": "38c12f46",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563766356,
+          "user_tz": -60,
+          "elapsed": 13,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Converting date variables to datetime\n",
+        "df_listing_essentials['price_quote_checkin_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkin_date'])\n",
+        "df_listing_essentials['price_quote_checkout_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkout_date'])"
+      ],
+      "id": "02f70b16",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563766689,
+          "user_tz": -60,
+          "elapsed": 21,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# We will need the duration of the stay in the EDA as a new variable\n",
+        "position3 = df_listing_essentials.columns.get_loc(\"price_quote_checkout_date\") + 1\n",
+        "\n",
+        "df_listing_essentials.insert(position3, \"quote_nights\", (df_listing_essentials['price_quote_checkout_date'] - df_listing_essentials['price_quote_checkin_date']).dt.days)\n",
+        "df_listing_essentials.insert(position3, \"stay_type\", (pd.cut(df_listing_essentials['quote_nights'], bins=[0, 3, 6, 27, 10000], labels=['1-3 nights', '4-6 nights', '7-27 nights', '28+ nights'])))"
+      ],
+      "id": "afe31b4e",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563767001,
+          "user_tz": -60,
+          "elapsed": 9,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Amenities à discuter"
+      ],
+      "id": "c737d528",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563767296,
+          "user_tz": -60,
+          "elapsed": 31,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        }
+      },
+      "source": [
+        "# Converting the variable 'room_type' to category\n",
+        "df_listing_essentials['room_type'] = df_listing_essentials['room_type'].astype('category')\n",
+        "# List of room types\n",
+        "rcat = df_listing_essentials['room_type'].cat.categories\n",
+        "print(rcat)"
+      ],
+      "id": "b45f2367",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "Selection of the relevant observations (the ones from March to April)"
+      ],
+      "id": "af594805"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796563768278,
+          "user_tz": -60,
+          "elapsed": 388,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 1000
+        }
+      },
+      "source": [
+        "# Filtering to retain only April 2026 and non-zero prices\n",
+        "df_listing_essentials_a26 = df_listing_essentials.copy()\n",
+        "condition_date = (df_listing_essentials_a26['price_quote_checkout_date'].dt.year == 2026) & (df_listing_essentials_a26['price_quote_checkout_date'].dt.month <= 4)\n",
+        "condition_prix = df_listing_essentials_a26['price'].notna() & (df_listing_essentials_a26['price'] > 0)\n",
+        "\n",
+        "df_listing_cleaned = df_listing_essentials_a26[condition_date & condition_prix].copy()\n",
+        "\n",
+        "# Number of observations\n",
+        "print(f\"Number of obervations in df_listing_cleaned : {len(df_listing_cleaned)}\")\n",
+        "\n",
+        "# Displaying observations and variables\n",
+        "# Report - Table 1\n",
+        "pd.set_option(\"display.max_columns\", None)\n",
+        "display(df_listing_cleaned.head())\n",
+        "display (df_listing_cleaned.info())"
+      ],
+      "id": "bea44aa9",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "### Reviews"
+      ],
+      "id": "35cba7f6"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796136990623,
+          "user_tz": -60,
+          "elapsed": 1487,
+          "user": {
+            "displayName": "Neel Qureshi",
+            "userId": "16038381326048426832"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 629
+        }
+      },
+      "source": [
+        "df_reviews = pd.read_csv(data_path / \"reviews.csv\")\n",
+        "display(df_reviews.head())\n",
+        "display(df_reviews.tail())\n",
+        "display(df_reviews.info())"
+      ],
+      "id": "23e6a41d",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796137000399,
+          "user_tz": -60,
+          "elapsed": 173,
+          "user": {
+            "displayName": "Neel Qureshi",
+            "userId": "16038381326048426832"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 204
+        }
+      },
+      "source": [
+        "df_reviews_essentials = df_reviews[['listing_id',\n",
+        "                                    'date',\n",
+        "                                    'comments']]\n",
+        "df_reviews_essentials.head()"
+      ],
+      "id": "619f6347",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796137003830,
+          "user_tz": -60,
+          "elapsed": 4,
+          "user": {
+            "displayName": "Neel Qureshi",
+            "userId": "16038381326048426832"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        }
+      },
+      "source": [
+        "# Converting the 'date' column to datetime\n",
+        "df_reviews_essentials['date'] = pd.to_datetime(df_reviews_essentials['date'])"
+      ],
+      "id": "22df952d",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796137005296,
+          "user_tz": -60,
+          "elapsed": 38,
+          "user": {
+            "displayName": "Neel Qureshi",
+            "userId": "16038381326048426832"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 210
+        }
+      },
+      "source": [
+        "# Removal of observations with empty or null comments\n",
+        "print(f\"Number of comments before cleaning : {len(df_reviews_essentials)}\")\n",
+        "\n",
+        "df_reviews_essentials = df_reviews_essentials.dropna(subset=['comments'])\n",
+        "\n",
+        "df_reviews_cleaned = df_reviews_essentials[df_reviews_essentials['comments'].str.strip() != \"\"].copy()\n",
+        "\n",
+        "print(f\"Number of comments after cleaning : {len(df_reviews_cleaned)}\")\n",
+        "\n",
+        "# Converting 'comments' to string\n",
+        "# Report - Table 2\n",
+        "df_reviews_cleaned['comments'] = df_reviews_cleaned['comments'].astype('string')\n",
+        "display(df_reviews_cleaned.dtypes)"
+      ],
+      "id": "41ed012f",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796137007974,
+          "user_tz": -60,
+          "elapsed": 28,
+          "user": {
+            "displayName": "Neel Qureshi",
+            "userId": "16038381326048426832"
+          }
+        },
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 397
+        }
+      },
+      "source": [
+        "# Filter the reviews to keep only those properties listed in 'df_listing_cleaned'\n",
+        "df_reviews_cleaned = df_reviews_cleaned[df_reviews_cleaned['listing_id'].isin(df_listing_cleaned['id'])].copy()\n",
+        "\n",
+        "# Displaying information\n",
+        "print(f\"Number of comments before filtering : {len(df_reviews_essentials)}\")\n",
+        "print(f\"Number of comments after filtering : {len(df_reviews_cleaned)}\")\n",
+        "display(df_reviews_cleaned.head())\n",
+        "\n",
+        "df_reviews_cleaned.dtypes"
+      ],
+      "id": "5b318ad6",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "### Calendar"
+      ],
+      "id": "5009f256"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 620
+        },
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796564459394,
+          "user_tz": -60,
+          "elapsed": 2856,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "df_calendar = pd.read_csv(data_path / \"calendar.csv\")\n",
+        "display(df_calendar.head())\n",
+        "display(df_calendar.tail())\n",
+        "display(df_calendar.info())"
+      ],
+      "id": "16576ec7",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 206
+        },
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796564460263,
+          "user_tz": -60,
+          "elapsed": 27,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "df_calendar_essentials = df_calendar[['listing_id',\n",
+        "                                    'date',\n",
+        "                                    'available']]\n",
+        "df_calendar_essentials.head()"
+      ],
+      "id": "9ce4bb35",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796564462509,
+          "user_tz": -60,
+          "elapsed": 6,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Converting the 'date' column to datetime\n",
+        "df_calendar_essentials['date'] = pd.to_datetime(df_calendar_essentials['date'])"
+      ],
+      "id": "80b04b5d",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796564463377,
+          "user_tz": -60,
+          "elapsed": 17,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Converting the 'available' column to boolean\n",
+        "df_calendar_essentials['available'] = df_calendar_essentials['available'].map({'t': True, 'f': False})"
+      ],
+      "id": "360d7a90",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 436
+        },
+        "executionInfo": {
+          "status": "ok",
+          "timestamp": 1796564464883,
+          "user_tz": -60,
+          "elapsed": 65,
+          "user": {
+            "displayName": "Romain Sandoz",
+            "userId": "06534288905423430991"
+          }
+        }
+      },
+      "source": [
+        "# Keeping the accommodations listed in 'df_listing_cleaned' and the dates for March–April 2026\n",
+        "df_calendar_cleaned = df_calendar_essentials[(df_calendar_essentials['listing_id'].isin(df_listing_cleaned['id'])) & (df_calendar_essentials['date'].between('2026-03-01', '2026-04-30'))].copy()\n",
+        "\n",
+        "# Displaying information\n",
+        "print(f\"Number of lines before filtering : {len(df_calendar_essentials)}\")\n",
+        "print(f\"Number of lines after filtering : {len(df_calendar_cleaned)}\")\n",
+        "print(f\"Number of individual accommodations : {df_calendar_cleaned['listing_id'].nunique()}\")\n",
+        "print(f\"Period : {df_calendar_cleaned['date'].min()} au {df_calendar_cleaned['date'].max()}\")\n",
+        "\n",
+        "display(df_calendar_cleaned.head())\n",
+        "\n",
+        "df_calendar_cleaned.dtypes"
+      ],
+      "id": "b2e38021",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Data limitations\n",
+        "\n",
+        "\n",
+        "# EDA\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Exploratory Data Analysis (EDA) Purpose\n",
+        "\n",
+        "The goal of EDA is to:\n",
+        "\n",
+        "1. **Understand** the structure and patterns in your data\n",
+        "2. **Identify** relationships between variables\n",
+        "3. **Detect** anomalies, outliers, and data quality issues\n",
+        "4. **Generate** hypotheses for further analysis\n",
+        "5. **Choose** appropriate statistical methods\n",
+        "\n",
+        "Good EDA combines **visualizations** + **summary statistics** + **domain knowledge**.\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-important}\n",
+        "## Interpretation is Key!\n",
+        "\n",
+        "**Creating plots is only half the work.** The most important part of EDA is **interpreting** what your visualizations reveal about the data.\n",
+        "\n",
+        "For **every plot** you create, you must:\n",
+        "\n",
+        "- **Describe** what the plot shows (patterns, trends, distributions)\n",
+        "- **Explain** why these patterns matter for your research questions\n",
+        "- **Connect** findings to your project goals and domain context\n",
+        "- **Justify** subsequent analysis decisions based on these insights\n",
+        "\n",
+        "**A plot without interpretation is meaningless.** Your grade depends heavily on the quality of your interpretations, not just the number of plots you create.\n",
+        ":::\n",
+        "\n",
+        "## Univariate Analysis\n",
+        "\n",
+        "Examine each variable individually to understand its distribution, central tendency, and spread.\n",
+        "\n",
+        "::: {.panel-tabset}\n",
+        "\n",
+        "## Distribution Plot"
+      ],
+      "id": "6e9871da"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: fig-performance-dist\n",
+        "#| fig-cap: Distribution of performance scores showing approximately normal distribution\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "import matplotlib.pyplot as plt\n",
+        "import seaborn as sns\n",
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "\n",
+        "# Set publication-quality style\n",
+        "sns.set_theme(style=\"whitegrid\", context=\"notebook\", \n",
+        "              palette=\"colorblind\", font_scale=1.1)\n",
+        "\n",
+        "# Create dummy data for demonstration\n",
+        "np.random.seed(42)\n",
+        "dummy_performance = pd.DataFrame({\n",
+        "    \"instructor\": np.random.choice([\"Ilia\", \"Jane\", \"John\"], size=200),\n",
+        "    \"performance\": np.random.normal(0.90, 0.05, size=200).clip(0, 1)\n",
+        "})\n",
+        "\n",
+        "# Create figure\n",
+        "fig, ax = plt.subplots(figsize=(8, 5))\n",
+        "\n",
+        "# Histogram with KDE\n",
+        "sns.histplot(data=dummy_performance, x=\"performance\", kde=True, \n",
+        "             bins=30, color='steelblue', alpha=0.6, ax=ax,\n",
+        "             edgecolor='black', linewidth=0.5)\n",
+        "\n",
+        "# Customize plot\n",
+        "ax.set_title(\"Distribution of Student Performance Scores\", \n",
+        "             fontsize=14, fontweight='bold', pad=15)\n",
+        "ax.set_xlabel(\"Performance Score\", fontsize=12)\n",
+        "ax.set_ylabel(\"Frequency\", fontsize=12)\n",
+        "ax.grid(True, alpha=0.3, linestyle='--')\n",
+        "\n",
+        "# Add mean line\n",
+        "mean_perf = dummy_performance[\"performance\"].mean()\n",
+        "ax.axvline(mean_perf, color='red', linestyle='--', linewidth=2, \n",
+        "           label=f'Mean = {mean_perf:.3f}')\n",
+        "ax.legend(fontsize=10)\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.show()"
+      ],
+      "id": "fig-performance-dist",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Summary Statistics"
+      ],
+      "id": "1acc59da"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: tbl-summary-stats\n",
+        "#| tbl-cap: Summary statistics for performance scores\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "# Display comprehensive summary statistics\n",
+        "summary_stats = dummy_performance[\"performance\"].describe()\n",
+        "print(\"\\n=== Performance Summary Statistics ===\")\n",
+        "print(summary_stats.to_string())\n",
+        "\n",
+        "# Additional statistics\n",
+        "print(f\"\\nSkewness: {dummy_performance['performance'].skew():.3f}\")\n",
+        "print(f\"Kurtosis: {dummy_performance['performance'].kurtosis():.3f}\")"
+      ],
+      "id": "tbl-summary-stats",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Box Plot"
+      ],
+      "id": "e91e996d"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: fig-performance-box\n",
+        "#| fig-cap: Box plot showing the five-number summary and outliers\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "fig, ax = plt.subplots(figsize=(6, 4))\n",
+        "\n",
+        "# Box plot\n",
+        "bp = ax.boxplot(dummy_performance[\"performance\"], vert=True, patch_artist=True,\n",
+        "                label=[\"Performance\"],\n",
+        "                boxprops=dict(facecolor='lightblue', edgecolor='black', linewidth=1.5),\n",
+        "                medianprops=dict(color='red', linewidth=2),\n",
+        "                whiskerprops=dict(color='black', linewidth=1.5),\n",
+        "                capprops=dict(color='black', linewidth=1.5))\n",
+        "\n",
+        "ax.set_title(\"Performance Score Distribution (Box Plot)\", \n",
+        "             fontsize=13, fontweight='bold', pad=15)\n",
+        "ax.set_ylabel(\"Performance Score\", fontsize=11)\n",
+        "ax.grid(True, axis='y', alpha=0.3, linestyle='--')\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.show()"
+      ],
+      "id": "fig-performance-box",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        ":::\n",
+        "\n",
+        "## Bivariate Analysis\n",
+        "\n",
+        "Explore relationships between two variables. \n",
+        "\n",
+        "Our univariate analysis in @fig-performance-dist revealed that performance scores follow an approximately normal distribution with a mean of 0.90. The box plot (@fig-performance-box) confirmed this finding and helped identify a few outliers at the lower end of the distribution.\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## How to Reference Figures\n",
+        "\n",
+        "Use `@fig-label` syntax to reference figures in your text. Quarto automatically numbers them and creates clickable links.\n",
+        "\n",
+        "**Examples with figures in this template:**\n",
+        "\n",
+        "- `@fig-performance-dist` → See @fig-performance-dist for details\n",
+        "- `@fig-correlation-matrix` → As shown in @fig-correlation-matrix\n",
+        "- `@tbl-anova-test` → The ANOVA results in @tbl-anova-test\n",
+        "\n",
+        "**Why reference figures?**\n",
+        "\n",
+        "1. Automatic numbering (updates if you reorder)\n",
+        "2. Clickable links in HTML output\n",
+        "3. Professional academic writing standard\n",
+        "4. Helps readers find the relevant visualization\n",
+        "\n",
+        "**Example usage in text:**\n",
+        "\n",
+        "\"The distribution shown in @fig-performance-dist indicates...\"\n",
+        "\n",
+        "\"As seen in @fig-correlation-matrix, there is a strong positive correlation...\"\n",
+        ":::\n",
+        "\n",
+        "Now let's examine how performance varies across different instructors.\n",
+        "\n",
+        "::: {.panel-tabset}\n",
+        "\n",
+        "## Grouped Comparison"
+      ],
+      "id": "03677929"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: fig-performance-by-instructor\n",
+        "#| fig-cap: Performance scores grouped by instructor showing variation across instructors\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "fig, ax = plt.subplots(figsize=(8, 5))\n",
+        "\n",
+        "# Violin plot with individual points\n",
+        "sns.violinplot(data=dummy_performance, x=\"instructor\", y=\"performance\", \n",
+        "               ax=ax, inner=\"box\", palette=\"Set2\", linewidth=1.5,\n",
+        "               edgecolor='black')\n",
+        "\n",
+        "# Overlay individual points\n",
+        "sns.swarmplot(data=dummy_performance, x=\"instructor\", y=\"performance\", \n",
+        "              ax=ax, color='black', alpha=0.3, size=3)\n",
+        "\n",
+        "# Customize\n",
+        "ax.set_title(\"Performance Scores by Instructor\", \n",
+        "             fontsize=14, fontweight='bold', pad=15)\n",
+        "ax.set_xlabel(\"Instructor\", fontsize=12)\n",
+        "ax.set_ylabel(\"Performance Score\", fontsize=12)\n",
+        "ax.grid(True, axis='y', alpha=0.3, linestyle='--')\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.show()"
+      ],
+      "id": "fig-performance-by-instructor",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Statistical Test"
+      ],
+      "id": "8c3f3fc7"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: tbl-anova-test\n",
+        "#| tbl-cap: ANOVA test results for performance differences across instructors\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "from scipy import stats\n",
+        "\n",
+        "# Group data by instructor\n",
+        "groups = [group[\"performance\"].values \n",
+        "          for name, group in dummy_performance.groupby(\"instructor\")]\n",
+        "\n",
+        "# Perform ANOVA\n",
+        "f_stat, p_value = stats.f_oneway(*groups)\n",
+        "\n",
+        "print(\"\\n=== ANOVA Test Results ===\")\n",
+        "print(f\"F-statistic: {f_stat:.4f}\")\n",
+        "print(f\"P-value: {p_value:.4f}\")\n",
+        "print(f\"\\nInterpretation: {'Significant' if p_value < 0.05 else 'Not significant'} difference at α=0.05\")\n",
+        "\n",
+        "# Group means\n",
+        "print(\"\\n=== Group Means ===\")\n",
+        "print(dummy_performance.groupby(\"instructor\")[\"performance\"].mean().to_string())"
+      ],
+      "id": "tbl-anova-test",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        ":::\n",
+        "\n",
+        "::: {.callout-important}\n",
+        "## Plot Quality Requirements\n",
+        "\n",
+        "Every plot in your report should have:\n",
+        "\n",
+        "✓ **Clear title** that explains what's being shown  \n",
+        "✓ **Labeled axes** with units when applicable  \n",
+        "✓ **Legend** if multiple groups/series are shown  \n",
+        "✓ **Appropriate color scheme** (colorblind-friendly)  \n",
+        "✓ **Proper sizing** (readable text, not too small/large)  \n",
+        "✓ **Figure caption** using `fig-cap` option  \n",
+        "\n",
+        "**Poor plots = Poor grades!** Take time to make your visualizations publication-quality.\n",
+        ":::\n",
+        "\n",
+        "## Correlation Analysis\n",
+        "\n",
+        "::: {.panel-tabset}\n",
+        "\n",
+        "## Correlation Heatmap"
+      ],
+      "id": "2f4cc434"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: fig-correlation-matrix\n",
+        "#| fig-cap: Correlation matrix showing relationships between numeric variables\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "# Create dummy dataset with multiple numeric variables\n",
+        "np.random.seed(42)\n",
+        "n = 200\n",
+        "dummy_data = pd.DataFrame({\n",
+        "    'Age': np.random.randint(20, 60, n),\n",
+        "    'Experience': np.random.randint(0, 30, n),\n",
+        "    'Performance': np.random.normal(0.85, 0.1, n).clip(0, 1),\n",
+        "    'Salary': np.random.normal(60000, 20000, n)\n",
+        "})\n",
+        "\n",
+        "# Add some correlations\n",
+        "dummy_data['Salary'] = 40000 + dummy_data['Experience'] * 1000 + np.random.normal(0, 5000, n)\n",
+        "dummy_data['Performance'] = 0.6 + dummy_data['Experience'] * 0.01 + np.random.normal(0, 0.1, n)\n",
+        "dummy_data['Performance'] = dummy_data['Performance'].clip(0, 1)\n",
+        "\n",
+        "# Calculate correlation matrix\n",
+        "corr_matrix = dummy_data.corr()\n",
+        "\n",
+        "# Create heatmap\n",
+        "fig, ax = plt.subplots(figsize=(7, 6))\n",
+        "sns.heatmap(corr_matrix, annot=True, cmap='coolwarm', center=0,\n",
+        "            square=True, linewidths=1, cbar_kws={\"shrink\": 0.8},\n",
+        "            fmt='.3f', ax=ax, vmin=-1, vmax=1)\n",
+        "\n",
+        "ax.set_title(\"Correlation Matrix of Numeric Variables\", \n",
+        "             fontsize=14, fontweight='bold', pad=15)\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.show()"
+      ],
+      "id": "fig-correlation-matrix",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Scatter Plot"
+      ],
+      "id": "065e955b"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: fig-scatter-experience-performance\n",
+        "#| fig-cap: Scatter plot showing positive relationship between experience and performance\n",
+        "# Code visibility controlled by format settings in report.qmd\n",
+        "\n",
+        "fig, ax = plt.subplots(figsize=(8, 5))\n",
+        "\n",
+        "# Scatter plot with regression line\n",
+        "sns.regplot(data=dummy_data, x='Experience', y='Performance',\n",
+        "            ax=ax, scatter_kws={'alpha': 0.5, 's': 50, 'edgecolor': 'black'},\n",
+        "            line_kws={'color': 'red', 'linewidth': 2})\n",
+        "\n",
+        "ax.set_title(\"Experience vs Performance\", \n",
+        "             fontsize=14, fontweight='bold', pad=15)\n",
+        "ax.set_xlabel(\"Years of Experience\", fontsize=12)\n",
+        "ax.set_ylabel(\"Performance Score\", fontsize=12)\n",
+        "ax.grid(True, alpha=0.3, linestyle='--')\n",
+        "\n",
+        "# Add correlation coefficient\n",
+        "corr = dummy_data['Experience'].corr(dummy_data['Performance'])\n",
+        "ax.text(0.05, 0.95, f'Correlation: {corr:.3f}', \n",
+        "        transform=ax.transAxes, fontsize=11,\n",
+        "        verticalalignment='top',\n",
+        "        bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.show()"
+      ],
+      "id": "fig-scatter-experience-performance",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        ":::\n",
+        "\n",
+        "## Key Findings\n",
+        "\n",
+        "**Remember: Interpretation is more important than the plots themselves!** Each finding below not only states *what* we observe but also *why* it matters and *what* it means for our analysis.\n",
+        "\n",
+        "Summarize the main insights from your exploratory analysis. **Always reference your figures when discussing findings and provide thorough interpretation!**\n",
+        "\n",
+        "1. **Distribution patterns**: The performance scores shown in @fig-performance-dist follow an approximately normal distribution with a mean of `{python} f'{dummy_performance[\"performance\"].mean():.2f}'` and standard deviation of `{python} f'{dummy_performance[\"performance\"].std():.2f}'`. \n",
+        "   \n",
+        "   **Interpretation**: This normal distribution suggests that most students perform around the average, with fewer students at the extremes (very high or very low scores). The relatively small standard deviation indicates consistent performance across the group. This pattern is typical in educational settings and suggests that the assessment was well-calibrated meaning not too easy (which would cause ceiling effects) nor too difficult (which would cause floor effects). The normality assumption also validates the use of parametric statistical tests for subsequent analyses.\n",
+        "\n",
+        "2. **Outliers and data quality**: The box plot (@fig-performance-box) reveals minimal outliers, with only a few observations falling below the lower whisker.\n",
+        "   \n",
+        "   **Interpretation**: The scarcity of outliers suggests good data quality and consistent measurement. The few low-performing outliers warrant further investigation - they could represent students who faced unusual circumstances or measurement errors. However, their small number means they are unlikely to significantly impact our overall conclusions. This finding gives us confidence in proceeding with the full dataset without extensive outlier removal.\n",
+        "\n",
+        "3. **Group differences**: @fig-performance-by-instructor demonstrates noticeable variation in performance across different instructors, with some instructors showing higher median scores than others. The ANOVA test (@tbl-anova-test) confirms these differences are `{python} 'statistically significant (p < 0.05)' if p_value < 0.05 else 'not statistically significant (p ≥ 0.05)'`.\n",
+        "   \n",
+        "   **Interpretation**: `{python} 'The significant differences across instructors raise important questions about teaching effectiveness, grading consistency, or student assignment to sections. This finding suggests that \"instructor\" should be included as a control variable in any regression models predicting performance.' if p_value < 0.05 else 'The lack of significant differences suggests that instructor assignment does not substantially impact performance, or that grading standards are well-harmonized across sections.'` It also indicates that comparing students across different sections requires careful consideration. From a policy perspective, this might warrant investigating whether certain teaching methods are more effective or whether grading standards need to be harmonized across sections.\n",
+        "\n",
+        "4. **Relationships**: The correlation matrix (@fig-correlation-matrix) reveals several interesting patterns:\n",
+        "   - Strong positive correlation (r = `{python} f'{corr_matrix.loc[\"Experience\", \"Salary\"]:.2f}'`) between Experience and Salary\n",
+        "   - Moderate positive correlation (r = `{python} f'{corr_matrix.loc[\"Experience\", \"Performance\"]:.2f}'`) between Experience and Performance\n",
+        "   - Weak correlation (r = `{python} f'{corr_matrix.loc[\"Age\", \"Performance\"]:.2f}'`) between Age and Performance\n",
+        "   \n",
+        "   **Interpretation**: The Experience-Salary correlation aligns with economic theory that experience is rewarded in labor markets. The Experience-Performance correlation suggests that experience contributes to better performance, though other factors clearly matter as well. Interestingly, Age shows minimal correlation with Performance, suggesting that chronological age alone doesn't predict success - what matters is relevant experience. These patterns will guide our variable selection for predictive modeling, favoring Experience over Age as a key predictor.\n",
+        "\n",
+        "5. **Experience-Performance relationship**: @fig-scatter-experience-performance clearly shows a positive linear relationship, with more experienced individuals tending to have higher performance scores. The correlation coefficient is `{python} f'{corr:.2f}'`.\n",
+        "   \n",
+        "   **Interpretation**: The linear relationship visible in the scatter plot confirms that experience has a consistent, positive effect on performance. However, the substantial scatter around the regression line indicates that experience alone doesn't determine performance - individual differences and other factors play important roles. This suggests that while experience is valuable, organizations shouldn't rely solely on it when making hiring or promotion decisions.\n",
+        "\n",
+        "::: {.callout-warning}\n",
+        "## Common Mistakes in Interpretation\n",
+        "\n",
+        "**Observation (not interpretation):** \"The histogram shows a normal distribution.\"  \n",
+        "**Why it's insufficient:** This only describes what you see - it's an observation, not an interpretation. You need to explain what it *means* and *why it matters*.\n",
+        "\n",
+        "**Good interpretation (observation + story):** \"The histogram shows a normal distribution (mean = 0.90, sd = 0.05), which indicates consistent performance across students. This pattern validates the use of parametric statistical tests in our subsequent analysis. The tight distribution suggests the assessment was well-calibrated, effectively distinguishing between ability levels without ceiling or floor effects that would compress scores.\"\n",
+        "\n",
+        "**Remember:** \n",
+        "\n",
+        "- **Observation** = What you see in the data/plot\n",
+        "- **Interpretation** = The story behind it - what it means, why it matters, what implications it has\n",
+        "- **Always do both!** State the observation, then interpret its significance.\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-warning}\n",
+        "## Common Mistake: Not Referencing Figures\n",
+        "\n",
+        "**Bad:** \"The histogram shows a normal distribution.\"  \n",
+        "**Good:** \"As shown in @fig-performance-dist, the histogram reveals a normal distribution.\"\n",
+        "\n",
+        "**Why?**\n",
+        "\n",
+        "- Helps readers locate the relevant visualization\n",
+        "- Creates professional, academic-style writing\n",
+        "- Enables automatic figure numbering and links\n",
+        ":::\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## From EDA to Analysis\n",
+        "\n",
+        "Use your EDA findings to:\n",
+        "\n",
+        "- **Refine research questions** based on observed patterns\n",
+        "- **Select appropriate statistical methods** based on data distributions\n",
+        "- **Identify variables** for inclusion in models\n",
+        "- **Justify transformations** (e.g., log transform for skewed data)\n",
+        "- **Set expectations** for what you might find in formal analysis\n",
+        ":::\n",
+        "\n",
+        "# Methods *(optional, only if you have models)*\n",
+        "\n",
+        "::: {.callout-note}\n",
+        "## When to Include This Section\n",
+        "\n",
+        "Include a Methods section if you:\n",
+        "\n",
+        "- Apply statistical models (linear regression, logistic regression, etc.)\n",
+        "- Perform hypothesis testing\n",
+        "- Use machine learning algorithms\n",
+        "- Conduct advanced statistical analyses\n",
+        "\n",
+        "If your project is primarily exploratory (descriptive statistics and visualizations only), you can skip this section or keep it minimal.\n",
+        ":::\n",
+        "\n",
+        "Outline the statistical methods or models selected, along with the rationale for their selection.\n",
+        "\n",
+        "**Important**: Don't just show model output, **explain your choices**:\n",
+        "\n",
+        "- **Why** did you choose this particular method?\n",
+        "- **What** assumptions does it make, and do your data meet them?\n",
+        "- **How** does this method help answer your research questions?"
+      ],
+      "id": "172d2368"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: initial-analysis\n",
+        "\n",
+        "from sklearn.linear_model import LinearRegression\n",
+        "import numpy as np\n",
+        "import pandas as pd\n",
+        "\n",
+        "model = LinearRegression()\n",
+        "\n",
+        "# Prepare the data (using dummy variables for categorical instructor variable)\n",
+        "X = np.array(pd.get_dummies(data_clean[[\"instructor\"]], drop_first=True))\n",
+        "y = np.array(data_clean[\"performance\"])\n",
+        "\n",
+        "# Fit the model\n",
+        "model.fit(X, y)\n",
+        "\n",
+        "print(\"=== Linear Regression Results ===\")\n",
+        "print(f\"Coefficients: {model.coef_}\")\n",
+        "print(f\"Intercept: {model.intercept_:.4f}\")\n",
+        "print(f\"R-squared: {model.score(X, y):.4f}\")"
+      ],
+      "id": "initial-analysis",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "::: {.callout-important}\n",
+        "## Interpretation is Essential!\n",
+        "\n",
+        "After showing model results, you **must interpret them**:\n",
+        "\n",
+        "**Example interpretation:**\n",
+        "\n",
+        "\"The Poisson regression model identifies three significant predictors of insurance claim frequency. Vehicle age shows a positive coefficient (β = 0.08, p < 0.01), indicating that each additional year of vehicle age increases expected claims by approximately 8%. Driver age has a negative coefficient (β = -0.02, p < 0.001), meaning older drivers file fewer claims. The urban location dummy variable (β = 0.15, p < 0.05) suggests urban drivers have 15% higher claim rates than rural drivers.\n",
+        "\n",
+        "However, the model's pseudo-R² of 0.22 indicates that these predictors explain only 22% of claim variation. Unobserved factors like driving behavior, road conditions, and individual risk tolerance likely account for the remaining variation. This suggests that while demographic variables are useful for pricing, insurers should not rely solely on them for risk assessment.\"\n",
+        "\n",
+        "**Remember**: Model output without interpretation demonstrates technical skills but not understanding!\n",
+        ":::\n",
+        "\n",
+        "# Findings and Discussion\n",
+        "\n",
+        "Provide your results or observations from applying statistical methods, then **discuss them thoroughly** in the context of your research questions and project goals.\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Structure Your Discussion\n",
+        "\n",
+        "A good discussion:\n",
+        "\n",
+        "1. **States the finding** clearly (reference tables/figures)\n",
+        "2. **Interprets the result** (what does it mean?)\n",
+        "3. **Connects to research questions** (how does it answer your questions?)\n",
+        "4. **Relates to domain knowledge** (does it align with theory or prior research?)\n",
+        "5. **Acknowledges limitations** (what are the caveats?)\n",
+        "6. **Suggests implications** (what should we do with this information?)\n",
+        "\n",
+        "**Example**: \"Our regression analysis shows that experience significantly predicts performance (β = 0.01, p < 0.001), supporting our hypothesis that skill develops over time. This aligns with learning curve theory in organizational psychology and suggests that training programs should emphasize sustained practice. However, the wide confidence interval (95% CI: [0.005, 0.015]) indicates substantial individual variation, meaning experience alone cannot guarantee high performance.\"\n",
+        ":::\n",
+        "\n",
+        "# Conclusion\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Structure of a Strong Conclusion\n",
+        "\n",
+        "A good conclusion section includes three key components:\n",
+        "\n",
+        "1. **Summary**: Recap your project goals, approach, and main findings\n",
+        "2. **Limitations**: Honestly discuss constraints and potential weaknesses\n",
+        "3. **Future Work**: Suggest concrete, specific next steps for extending the analysis\n",
+        "\n",
+        "Each subsection should be substantial - avoid generic statements!\n",
+        ":::\n",
+        "\n",
+        "## Summary\n",
+        "\n",
+        "**Overview:** Summarize what has been achieved, including key insights from your analysis and EDA. This should be written so that someone reading only this section can understand your project and key findings without reading the entire report.\n",
+        "\n",
+        "**What to include:**\n",
+        "\n",
+        "- Restate your research questions briefly\n",
+        "- Summarize your approach (data, methods)\n",
+        "- Highlight 3-5 main findings with their implications\n",
+        "- Connect findings back to your project goals\n",
+        "\n",
+        "**Length**: Aim for 1-2 substantial paragraphs that synthesize your work.\n",
+        "\n",
+        "::: {.callout-warning}\n",
+        "## Common Mistake: Too Vague\n",
+        "\n",
+        "**Bad**: \"We analyzed the data and found some interesting patterns.\"\n",
+        "\n",
+        "**Good**: \"This project investigated the relationship between customer demographics and insurance claim frequencies using a dataset of 5,000 policyholders. Our exploratory analysis revealed that age and vehicle type were the strongest predictors of claim frequency, with older drivers (60+) filing 40% fewer claims than younger drivers (under 25). Logistic regression analysis identified three key risk factors: driver age, vehicle age, and urban vs rural location. These findings suggest that current pricing models may underweight geographic factors. For insurance practitioners, this implies that incorporating more granular location data could improve risk segmentation and reduce adverse selection.\"\n",
+        "\n",
+        "**Why it's good**: Specific about data, methods, key findings with concrete numbers, and practical implications.\n",
+        ":::\n",
+        "\n",
+        "## Limitations\n",
+        "\n",
+        "Honestly discuss the constraints and potential weaknesses of your analysis. **Strong projects acknowledge limitations!**\n",
+        "\n",
+        "**Consider:**\n",
+        "\n",
+        "- **Data limitations**: Sample size, missing data, measurement issues, lack of certain variables\n",
+        "- **Methodological limitations**: Simplifying assumptions, choice of methods, inability to establish causation\n",
+        "- **Scope limitations**: Time constraints, focus on specific aspects only\n",
+        "- **Generalizability**: Can your findings apply beyond your specific dataset?\n",
+        "\n",
+        "**Be specific**: Don't just say \"small sample size\" - explain what impact this has on your conclusions.\n",
+        "\n",
+        "::: {.callout-important}\n",
+        "## Why Limitations Matter\n",
+        "\n",
+        "Acknowledging limitations shows:\n",
+        "\n",
+        "- **Critical thinking**: You understand the boundaries of your analysis\n",
+        "- **Scientific integrity**: You're honest about what your study can and cannot show\n",
+        "- **Maturity**: You recognize no analysis is perfect\n",
+        "\n",
+        "**This improves your grade**, not reduces it! Instructors expect students to think critically about their work.\n",
+        ":::\n",
+        "\n",
+        "## Future Work\n",
+        "\n",
+        "Outline specific next steps for extending or improving the analysis. **Be concrete and realistic.**\n",
+        "\n",
+        "**Good future work suggestions:**\n",
+        "\n",
+        "- **Collect additional data**: \"Gather data from additional semesters to increase sample size and assess temporal stability of instructor effects\"\n",
+        "- **Apply advanced methods**: \"Implement mixed-effects models to account for nested data structure (students within instructors)\"\n",
+        "- **Test additional hypotheses**: \"Examine whether instructor effects vary by student prior knowledge using interaction terms\"\n",
+        "- **Expand scope**: \"Include qualitative data from student evaluations to understand mechanisms behind performance differences\"\n",
+        "\n",
+        "**Avoid vague statements like:**\n",
+        "\n",
+        "- ❌ \"Get more data\"\n",
+        "- ❌ \"Use more variables\"\n",
+        "- ❌ \"Apply machine learning\"\n",
+        "\n",
+        "**Instead, be specific about WHAT, WHY, and HOW:**\n",
+        "\n",
+        "- ✅ \"Collect data on student study hours to control for effort as a confounding variable, which would help isolate the true causal effect of instructor quality on performance\"\n",
+        "\n",
+        "::: {.callout-tip}\n",
+        "## Connecting Everything\n",
+        "\n",
+        "Your conclusion should feel like a natural ending that:\n",
+        "\n",
+        "- Circles back to your introduction (research questions)\n",
+        "- Synthesizes your findings from EDA and analysis\n",
+        "- Demonstrates you've thought deeply about your project\n",
+        "- Leaves readers with clear takeaways\n",
+        "\n",
+        "**A strong conclusion elevates your entire report!**\n",
+        ":::\n",
+        "\n",
+        "\n",
+        "\n",
+        "# References {.unnumbered}\n",
+        "\n",
+        "::: {#refs}\n",
+        ":::\n",
+        "\n",
+        "# Appendices {.unnumbered}\n",
+        "\n",
+        "::: {.callout-note}\n",
+        "## What Goes in Appendices?\n",
+        "\n",
+        "**Appendices = supplementary material** that supports but isn't essential to your main story.\n",
+        "\n",
+        "**Include in appendices:**\n",
+        "\n",
+        "- **Additional plots and visualizations** that provide extra detail but don't fit the main narrative flow\n",
+        "- **Alternative visualizations** of the same data (e.g., different plot types)\n",
+        "- **Exploratory plots** that informed your analysis but aren't central to your findings\n",
+        "- **Full code listings** for complex analyses\n",
+        "- **Extended statistical tables** with detailed results\n",
+        "- **Technical details** about data processing steps\n",
+        "- **Sensitivity analyses** or robustness checks\n",
+        "- **Data dictionaries** with detailed variable descriptions\n",
+        "\n",
+        "**What to Keep in Main Report:**\n",
+        "\n",
+        "- **Key visualizations** that directly answer your research questions\n",
+        "- **Essential plots** for understanding your methodology\n",
+        "- **Critical results** that support your conclusions\n",
+        "- **Main findings** that tell your data story\n",
+        "\n",
+        "**Remember:** Main report should be self-contained. Reference appendices when needed: \"See @sec-appendix-plots for additional plots.\"\n",
+        ":::\n",
+        "\n",
+        "\n",
+        "### Appendix A: Additional Exploratory Plots {#sec-appendix-plots}\n",
+        "\n",
+        "### Appendix B: Complete Code Listings {#sec-appendix-code}\n",
+        "\n",
+        "### Appendix C: Supplementary Tables {#sec-appendix-tables}"
+      ],
+      "id": "63139607"
+    }
+  ],
+  "metadata": {
+    "kernelspec": {
+      "name": "python3",
+      "language": "python",
+      "display_name": "Python 3 (ipykernel)",
+      "path": "C:\\Users\\romai\\Desktop\\Project_data_science\\.venv\\share\\jupyter\\kernels\\python3"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 5
+}

@@ -59,11 +59,13 @@ execute:
 
 <!-- These are your sections, sections/_quarto_guide.qmd should be deleted -->
 
+
 {{< include sections/_introduction.qmd >}}
 {{< include sections/_data.qmd >}}
 {{< include sections/_eda.qmd >}}
 {{< include sections/_analysis.qmd >}}
 {{< include sections/_conclusion.qmd >}}
+
 
 # References {.unnumbered}
 
