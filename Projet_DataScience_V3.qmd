@@ -5,6 +5,8 @@ jupyter: python3
 ```{python}
 #| label: setup
 #| output: false
+from pathlib import Path
+from IPython.display import display
 
 import spacy
 from langdetect import detect

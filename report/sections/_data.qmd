@@ -2,286 +2,79 @@
 
 ## Sources
 The data comes from Inside Airbnb, an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 
-Inside Airbnb also provides information on the availability status of each property, as recorded on 30 March 2026, for each day of the period from 30 March 2026 to 30 March 2027. 
-"Data source: [Inside Airbnb](https://insideairbnb.com/fr/get-the-data/#geneva)". Data accessed at the latest on the 7th December 2026.
-
 
 To obtain this data, Inside Airbnb uses a tool that analyses Airbnb listings available in a given geographical area at a specific point in time. The methodology involves deploying bots that simulate a booking for the earliest available date for each accommodation in the area under study.
 
-
 Although the data is extracted at the same time, the prices recorded may correspond to very different booking dates. For example, the first row of the dataset shows a property for which the simulated booking could be made on 2 April 2026, whilst the thirteenth row relates to a property for which the first simulated booking could only be made on 30 November 2026. This time difference limits the comparability of prices, as these may be influenced by external factors linked to seasonality, such as the peak tourist season, holiday periods or events organised in the neighbourhood. Furthermore, the data provide only a single price observation for each property during the year. It is therefore impossible to track price trends or directly measure the effect of seasonality on prices.
 
-
 In order to minimise these biases and improve price comparability, we have chosen to carry out an initial filtering of the dataset. We have included only properties for which a booking simulation yielded a price for a date between 30 March 2026 and 30 April 2026. By restricting the period under consideration in this way, we aim to minimise price fluctuations potentially linked to seasonality and to make prices more easily comparable.
-
 
 However, this method has certain limitations. It involves excluding some of the data that might have enriched our analysis. Furthermore, properties for which no booking could be simulated during the selected period may be in particularly high demand and, consequently, of significant interest to our study. 
 We are aware of these drawbacks, but prioritise greater price comparability, even if this means reducing the number of properties included in the analysis.
 
 
-Finally, the calendar shows whether a night is available, not whether it was booked: an unavailable night may simply be blocked by the host, so demand can only be approximated. 
-
-
-::: {.callout-important}
 ## Data Source Documentation
+"Data source: [Inside Airbnb] (https://insideairbnb.com/fr/get-the-data/#geneva)". Data accessed at the latest on the 7th December 2026.
 
-Always include the **URL** where the data can be accessed. This is essential for reproducibility and evaluation. For example "Data source: [Kaggle Insurance Dataset](https://www.kaggle.com/datasets/example)"". Also mention when the data was accessed.
-:::
 
 ## Description
-Summarize the main features of the dataset, including the types of variables, their formats, and any relevant metadata.
+We work with two main data files and one additional file for the map of the Canton of Geneva
 
 ::: {.callout-note}
-## Dataset Overview Template
-
-Provide a clear summary:
-
-- **Number of observations**: X rows
-- **Number of variables**: Y columns
-- **Time period**: Start date to end date
-- **Geographic coverage**: Region/Country
-- **Key variables**: List the most important variables for your analysis
+## 'Listings' dataset overview
+- **Number of observations**: 1,684 rows
+- **Number of variables**: 90 columns
+- **Time period**: from 30.03.2026 to 30.03.2027
+- **Geographic coverage**: Geneva, Switzerland
+- **Description**: Airbnb accommodations along with their characteristics, each row corresponds to a different accomodation
 :::
+
+The key variables from the 'listings' file for this project are:
+
+- id: which enables us to cross-reference data across the three files. [Text Variables]
+- hosts_time_as_host_years and hosts_time_as_host_months: which specify how long the host has been offering accommodation. [Numeric Variables]
+- host_is_superhost: to determine the host’s status (true/false). [Categorical Variables]
+- neighbourhood_cleansed: which specifies the municipality in which each property is located. [Categorical Variables]
+- latitude and longitude: to potentially obtain greater precision regarding the location. [Numeric Variables]
+- room_type: to identify the type of accommodation. [Categorical Variables]
+- accommodates, bathrooms, bedrooms and beds: to determine the number of facilities. [Numeric Variables]
+- amenities: a list of all the amenities available in each accommodation. [Text Variables]
+- price: as at 30 March 2026. [Numeric Variables]
+- price_quote_checkin_date and price_quote_checkout_date: to know if the booking simulation yielded a price for a date between 30 March 2026 and 30 April 2026. [Time Variables]
+- number_of_reviews and various review_scores columns: to find out the number of reviews and the associated detailed ratings. [Numeric Variables]
+
+
+::: {.callout-note}
+## 'Reviews' dataset overview
+- **Number of observations**: 54,865 rows
+- **Number of variables**: 6 columns
+- **Time period**: from the time they were first listed for rent up to 30 March 2026
+- **Geographic coverage**: Geneva, Switzerland
+- **Description**: Reviews for Airbnb accommodations, each row corresponds to a different review
+:::
+
+The key variables from the 'reviews' file are:
+
+- listing_id: to assign reviews to the correct property. [Numeric Variables]
+- date: to know the publication date of the review. [Time Variables]
+- comments: reviews in different languages. [Text Variables]
+ 
+We also use a third file, 'neighbourhoods.geojson', published by Inside Airbnb with the same data. It contains the borders of the 45 municipalities of the canton of Geneva and is only used to draw the municipality borders on the map.
+
+We reserve the right to use columns not listed above if we consider them relevant to the analysis.
+
 
 ## Loading Data
+All tables, figures and numbers in this report are computed by the code included in this document (folded by default; click on 'Code' to display it). When a number does not appear in a table or a figure, it is printed by the code cell placed right after the paragraph that uses it.
 
-::: {.callout-tip}
-## Loading Data Best Practices
-
-1. **Use relative paths** via `project_root` for reproducibility
-2. **Check data types** after loading
-3. **Inspect the first few rows** to verify correct loading
-4. **Document any loading parameters** (e.g., encoding, delimiter)
-
-**Important**: Do not change the data loading approach shown below. The template uses `project_root` from the setup chunk to ensure your code works regardless of where the report is run from.
-:::
+**Note:** we made the hypothesis that airbnbs owners and clients registered the right information (no mistakes when they set the price, the list of amenities or the neighbourhood)
 
 ```{python}
-#| label: load-data
-# Code visibility controlled by format settings in report.qmd
-#| output: true
-
-"""Example of loading data using pandas with proper path handling."""
-
-import pandas as pd
-from IPython.display import display
-from quarto_runtime import project_root
-
-# Define the path to raw data using project_root
-# This ensures the code works regardless of where it's run from
-raw_data_path = project_root / "data" / "raw" / "data_raw.csv"
-
-# Load the data
-data = pd.read_csv(raw_data_path, skipinitialspace=True)
-
-# Basic data inspection
-print(f"Dataset shape: {data.shape[0]} rows × {data.shape[1]} columns")
-print(f"\nColumn names: {list(data.columns)}")
-print(f"\nData types:\n{data.dtypes}")
-
-# Display first few rows
-print("\nFirst 5 rows:")
-display(data.head())
-```
-
-::: {.callout-tip}
-## Alternative Data Sources
-
-Depending on your project, you might load data from:
-
-- **CSV files**: `pd.read_csv(filepath)`
-- **Excel files**: `pd.read_excel(filepath, sheet_name='Sheet1')`
-- **JSON files**: `pd.read_json(filepath)`
-- **APIs**: Using `requests` library + `pd.DataFrame(data)`
-- **Databases**: Using `pd.read_sql(query, connection)`
-- **Web scraping**: Using `beautifulsoup4` or `scrapy`
-
-Always document your data acquisition process!
-:::
-
-## Wrangling
-
-### General Transformations
-Document the data preprocessing steps taken, including cleaning, transformation, and any merging of datasets.
-
-::: {.callout-caution}
-## Document Your Transformations
-
-Every transformation should be:
-
-1. **Justified**: Explain why it's needed
-2. **Documented**: Clear code comments
-3. **Reproducible**: Can be run from scratch
-4. **Validated**: Check the results make sense
-:::
-
-### Spotting Mistakes and Missing Data
-Discuss any identified mistakes or issues with missing data and describe your approach to handling them.
-
-::: {.callout-warning}
-## Missing Data Strategies
-
-Different approaches for different situations:
-
-- **Deletion**: Remove rows/columns with missing values (when few missing)
-- **Imputation**: Fill with mean, median, mode, or advanced methods
-- **Flagging**: Create indicator variables for missingness
-- **Model-based**: Use algorithms that handle missing values
-
-**Document your choice** and justify why it's appropriate for your data!
-:::
-
-### Listing Anomalies and Outliers
-Identify any anomalies or outliers discovered, along with your approach to assessing their impact.
-
-::: {.callout-tip}
-## Outlier Detection Methods
-
-- **Visual inspection**: Box plots, scatter plots
-- **Statistical methods**: Z-scores, IQR method
-- **Domain knowledge**: What values are impossible or implausible?
-
-Remember: Not all outliers should be removed! They might be:
-
-- **Errors**: Data entry mistakes (should be corrected/removed)
-- **Valid extremes**: Real but unusual observations (should be kept)
-- **Key insights**: The most interesting part of your data!
-:::
-
-```{python}
-#| label: data-cleaning
-# Code visibility controlled by format settings in report.qmd
-#| output: true
-
-"""Example of data cleaning with pandas - proper transformations."""
-
-import pandas as pd
-import numpy as np
-from IPython.display import display
-from quarto_runtime import project_root
-
-# Load raw data using the same approach as above
-raw_data = project_root / "data" / "raw" / "data_raw.csv"
-data = pd.read_csv(raw_data, skipinitialspace=True)
-
-# Clean column names (lowercase, remove spaces)
-data.columns = data.columns.str.strip().str.lower()
-
-# Check for missing values
-print("Missing values per column:")
-print(data.isnull().sum())
-
-# Data cleaning pipeline
-data_clean = (
-    data
-    # Remove rows with critical missing values
-    .dropna(subset=["behavior", "performance"])
-    # Convert categorical variables
-    .assign(
-        behavior=lambda df: df["behavior"].astype("category"),
-        instructor=lambda df: df["instructor"].astype("category"),
-    )
-    # Ensure numeric columns are proper type
-    .assign(
-        performance=lambda df: pd.to_numeric(df["performance"], errors='coerce')
-    )
-)
-
-print(f"\nOriginal data shape: {data.shape}")
-print(f"Cleaned data shape: {data_clean.shape}")
-print(f"Rows removed: {data.shape[0] - data_clean.shape[0]}")
-
-# Display cleaned data summary
-print("\nCleaned data summary:")
-display(data_clean.describe(include='all'))
-
-# Save cleaned data for later use (using project_root path)
-processed_path = project_root / "data" / "processed" / "data_processed.csv"
-data_clean.to_csv(processed_path, index=False)
-```
-
-After cleaning, our dataset contains **`{python} data_clean.shape[0]` observations** across **`{python} data_clean.shape[1]` variables**. We removed **`{python} data.shape[0] - data_clean.shape[0]` rows** due to missing values in critical variables.
-
-::: {.callout-tip}
-## Inline Code for Dynamic Results
-
-Notice the inline code in the paragraph above uses Python expressions wrapped in backticks with `{python}` prefix to insert computed values directly into your text. This ensures your narrative automatically updates when data changes.
-
-**Working examples in this document:**
-
-- The mean performance score is `{python} f'{data_clean["performance"].mean():.3f}'`
-- We analyzed data from `{python} data_clean['instructor'].nunique()` different instructors
-
-**To use inline code:** Write your Python expression between backticks with the {python} prefix, like this (without the backslashes): `\{python\} your_expression_here`
-
-This is better than hard-coding numbers, which can become outdated if you update your data!
-:::
-
-::: {.callout-important}
-## Don't Forget to Interpret!
-
-After showing your data cleaning code, **explain your decisions**:
-
-- **Why** did you remove certain rows or handle missing values this way?
-- **What** impact do these choices have on your analysis?
-- **How** do your cleaning decisions align with your research questions?
-
-Example: "We removed rows with missing performance scores (N=15, 7.5% of data) because these are our primary outcome variable and cannot be reliably imputed. This minimal data loss is acceptable and preserves the integrity of our performance analysis."
-:::
-
-::: {.callout-note}
-## Data Cleaning Checklist
-
-Before moving to analysis, verify:
-
-- ✓ All column names are clean and consistent
-- ✓ Data types are appropriate for each variable
-- ✓ Missing values are identified and handled
-- ✓ Outliers are investigated and documented
-- ✓ Categorical variables are properly encoded
-- ✓ Duplicate rows are checked and removed if needed
-- ✓ Date/time variables are in proper format
-- ✓ Cleaned data is saved for reproducibility
-:::
-
-
-
-
-# Data
-
-## Sources
- 
-::: {.callout-important}
-## Data Source Documentation
-
-Always include the **URL** where the data can be accessed. This is essential for reproducibility and evaluation. For example "Data source: [Kaggle Insurance Dataset](https://www.kaggle.com/datasets/example)"". Also mention when the data was accessed.
-:::
-
-## Description
-Summarize the main features of the dataset, including the types of variables, their formats, and any relevant metadata.
-
-::: {.callout-note}
-## Dataset Overview Template
-
-Provide a clear summary:
-
-- **Number of observations**: X rows
-- **Number of variables**: Y columns
-- **Time period**: Start date to end date
-- **Geographic coverage**: Region/Country
-- **Key variables**: List the most important variables for your analysis
-:::
-
-## Data loading and preparation
-
-```{python}
-#| label: setup-imports
+#| label: setup
 #| output: false
-
 from pathlib import Path
 from IPython.display import display, Markdown, HTML
 
-import os
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -290,65 +83,137 @@ import seaborn as sns
 from scipy.stats import mannwhitneyu, kruskal
 import statsmodels.formula.api as smf
 from statsmodels.stats.outliers_influence import variance_inflation_factor
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV, cross_val_score
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+from sklearn.inspection import permutation_importance, PartialDependenceDisplay
+from sklearn.metrics import r2_score
+from sklearn.base import clone
+from scipy.stats import wilcoxon
 
 import spacy
 from langdetect import detect
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
+
+import json
+import geopandas as gpd
+import zipfile
+import glob
+
+# We define the path to raw data using project_root
+project_root = Path.cwd().resolve().parent
+data_path = project_root / "data" / "raw"
 ```
 
+
+### Listings Dataset
+
 ```{python}
-#| label: load-data
-
-data_path = Path("../data/raw")
-
+#| executionInfo: {status: ok, timestamp: 1796563756174, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| label: load-listings 
+# Loading the raw listings dataset from a .csv file using pandas
 df_listing = pd.read_csv(data_path / "listings.csv")
+
+# Display first five rows
+print("\nFirst 5 rows:")
+display(df_listing.head())
+
+# Basic data inspection
+display(Markdown(
+    f"- **Number of observations:** {df_listing.shape[0]:,}\n"
+    f"- **Number of variables:** {df_listing.shape[1]}"
+))
+
+# Summary of variables
+data_info = pd.DataFrame({
+    "Variable": df_listing.columns,
+    "Data type": df_listing.dtypes.astype(str).values,
+    "Non-null values": df_listing.notna().sum().values,
+    "Missing values": df_listing.isna().sum().values,
+    "Missing values (%)": (df_listing.isna().mean() * 100).round(2).values
+})
+
+display(data_info.style.hide(axis="index").format({
+    "Missing values (%)": "{:.2f}%"
+}))
+```
+
+
+### Reviews Dataset
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563756174, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| label: load-reviews
+# Loading the raw reviews dataset from a .csv file using pandas
 df_reviews = pd.read_csv(data_path / "reviews.csv")
-df_calendar = pd.read_csv(data_path / "calendar.csv")
 
-print("Listings:", df_listing.shape)
-print("Reviews:", df_reviews.shape)
-print("Calendar:", df_calendar.shape)
+# Display first five rows
+print("\nFirst 5 rows:")
+display(df_reviews.head())
+
+# Basic data inspection
+display(Markdown(
+    f"- **Number of observations:** {df_reviews.shape[0]:,}\n"
+    f"- **Number of variables:** {df_reviews.shape[1]}"
+))
+
+# Summary of variables
+data_info = pd.DataFrame({
+    "Variable": df_reviews.columns,
+    "Data type": df_reviews.dtypes.astype(str).values,
+    "Non-null values": df_reviews.notna().sum().values,
+    "Missing values": df_reviews.isna().sum().values,
+    "Missing values (%)": (df_reviews.isna().mean() * 100).round(2).values
+})
+
+display(data_info.style.hide(axis="index").format({
+    "Missing values (%)": "{:.2f}%"
+}))
 ```
 
 
-## Data cleaning and feature engineering
+## Wrangling
 
-### Listings
+### General Transformations
+All transformations were applied in Python (pandas) and can be re-run from the raw files.
 
-#### Initial observations on the data
+#### Listings Dataset
+First of all, we kept only the columns strictly necessary for our project in order to minimise the size of our dataset, given that it is very large. So, from the initial 90 columns in the 'listings' dataset, we kept only the following 24 columns: 'id', 'hosts_time_as_host_years', 'hosts_time_as_host_months', 'host_is_superhost', 'neighbourhood_cleansed', 'latitude', 'longitude', 'room_type', 'accommodates', 'bathrooms', 'bedrooms', 'beds', 'amenities', 'price', 'price_quote_checkin_date', 'price_quote_checkout_date', 'number_of_reviews', 'review_scores_rating', 'review_scores_accuracy', 'review_scores_cleanliness', 'review_scores_checkin', 'review_scores_communication', 'review_scores_location' and 'review_scores_value'.
 
-Note: we made the hypothesis that airbnbs owners and clients registered the right information (no mistakes when they set the price, the list of amenities or the neighbourhood)
+There are several reasons why all these columns were removed. Firstly, some of them were empty or almost empty. Secondly, some columns contained information that was already included elsewhere. Finally, we arbitrarily decided to retain only columns that we considered relevant to the analysis.
 
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563759731, user_tz: -60, elapsed: 67, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 568}
-df_listing.head()
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563760830, user_tz: -60, elapsed: 32, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 659}
-# Existing columns
-display(df_listing.columns)
-display(df_listing.shape)
-print ('unique IDs, i.e. the number of Airbnbs')
-display(df_listing['id'].nunique())
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563761700, user_tz: -60, elapsed: 82, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 523}
-# Number of check-ins per month (note that prices are fixed for these dates)
-df_listing.groupby(pd.to_datetime(df_listing['price_quote_checkin_date']).dt.to_period('M')).size().sort_index()
-```
-
-#### Selecting the variables to be analysed
+The first necessary step was to retain the booking simulations carried out in March or April and which had a price listed. We then retained only the columns mentioned above. And finally, we had to adjust the format of certain columns to make them suitable for analysis. The first filters can be found in the code tab above, whilst the reformatting of columns and values can be found in the 'Spotting Mistakes and Missing Data' section.
 
 ```{python}
 #| executionInfo: {status: ok, timestamp: 1796563762531, user_tz: -60, elapsed: 124, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 #| colab: {base_uri: https://localhost:8080/, height: 572}
+# Number of observations per check-in month
+observations_per_month = (df_listing.groupby(pd.to_datetime(df_listing['price_quote_checkin_date']).dt.to_period('M')).size().sort_index())
+
+# Formatting the table
+monthly_summary = observations_per_month.reset_index()
+monthly_summary.columns = ['Month', 'Number of observations']
+monthly_summary['Month'] = monthly_summary['Month'].astype(str)
+
+# Displaying the table
+display(monthly_summary.style.hide(axis="index"))
+
+# Calculating the percentage of observations retained
+retained_observations = observations_per_month[observations_per_month.index.isin([pd.Period('2026-03', freq='M'), pd.Period('2026-04', freq='M')])].sum()
+retained_percentage = retained_observations / len(df_listing) * 100
+
+# Displaying the methodological justification
+display(Markdown(
+    f"By retaining only the observations relating to the first two months, "
+    f"we retain **{retained_percentage:.1f}%** of the original dataset, "
+    f"thereby limiting the loss of observations, improving price comparability and limiting potential seasonal effects."
+))
+
 # The data frame df_lsiting_essentials is the df with only the needed columns
 df_listing_essentials =df_listing[['id',
                    'hosts_time_as_host_years',
@@ -374,235 +239,675 @@ df_listing_essentials =df_listing[['id',
                    'review_scores_communication',
                    'review_scores_location',
                    'review_scores_value']]
-display (df_listing_essentials.info())
-```
 
-#### Data cleaning
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563763049, user_tz: -60, elapsed: 59, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 146}
-df_listing_essentials[["hosts_time_as_host_years", "hosts_time_as_host_months"]].isna().sum()
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563763446, user_tz: -60, elapsed: 39, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Merging the host_time variables
-df_listing_essentials = df_listing_essentials.copy()
-df_listing_essentials["hosts_time_as_host_months"] += df_listing_essentials["hosts_time_as_host_years"] * 12
-df_listing_essentials.drop(columns=["hosts_time_as_host_years"], inplace=True)
-```
-
-For the price, we want to clean the column so numerical and NaN values remain
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563764282, user_tz: -60, elapsed: 88, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Cleaning up the 'price' column: removing the $ sign and spaces
-df_listing_essentials['price'] = df_listing_essentials['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False)
-
-# Conversion to float (non-numeric values will be converted to NaN)
-df_listing_essentials['price'] = pd.to_numeric(df_listing_essentials['price'], errors='coerce')
-```
-
-We noticed as we were working on the EDA that we would need to create a variable price per person, as it will make the comparison easier
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563764943, user_tz: -60, elapsed: 4, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# New column for the price per person per night
-position = df_listing_essentials.columns.get_loc("price") + 1
-df_listing_essentials.insert(position, "price_per_person", (df_listing_essentials["price"] / df_listing_essentials["accommodates"]).round(2))
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563765412, user_tz: -60, elapsed: 13, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# New columns for the log of the price and the price per person per night
-df_listing_essentials.insert(position, "log_price", (np.log(df_listing_essentials['price']).round(4)))
-
-position2 = df_listing_essentials.columns.get_loc("price_per_person") + 1
-df_listing_essentials.insert(position2, "log_price_per_person", (np.log(df_listing_essentials['price_per_person']).round(4)))
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563765738, user_tz: -60, elapsed: 31, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Converting the variable 'host_is_superhost' to boolean
-df_listing_essentials['host_is_superhost'] = df_listing_essentials['host_is_superhost'].map({'t': True, 'f': False})
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563766036, user_tz: -60, elapsed: 21, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/}
-# Converting the variable 'neigbourhood_cleansed' to category
-df_listing_essentials['neighbourhood_cleansed'] = df_listing_essentials['neighbourhood_cleansed'].astype('category')
-# List of municipalities
-ncat = df_listing_essentials['neighbourhood_cleansed'].cat.categories
-print(ncat)
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563766356, user_tz: -60, elapsed: 13, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 # Converting date variables to datetime
 df_listing_essentials['price_quote_checkin_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkin_date'])
 df_listing_essentials['price_quote_checkout_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkout_date'])
-```
 
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563766689, user_tz: -60, elapsed: 21, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# We will need the duration of the stay in the EDA as a new variable
-position3 = df_listing_essentials.columns.get_loc("price_quote_checkout_date") + 1
+# Cleaning the price variable
+df_listing_essentials['price'] = (df_listing_essentials['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False))
 
-df_listing_essentials.insert(position3, "quote_nights", (df_listing_essentials['price_quote_checkout_date'] - df_listing_essentials['price_quote_checkin_date']).dt.days)
-df_listing_essentials.insert(position3, "stay_type", (pd.cut(df_listing_essentials['quote_nights'], bins=[0, 3, 6, 27, 10000], labels=['1-3 nights', '4-6 nights', '7-27 nights', '28+ nights'])))
-```
+# Converting prices to numeric values
+df_listing_essentials['price'] = pd.to_numeric(df_listing_essentials['price'], errors='coerce')
 
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563767001, user_tz: -60, elapsed: 9, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Amenities à discuter
-```
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563767296, user_tz: -60, elapsed: 31, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/}
-# Converting the variable 'room_type' to category
-df_listing_essentials['room_type'] = df_listing_essentials['room_type'].astype('category')
-# List of room types
-rcat = df_listing_essentials['room_type'].cat.categories
-print(rcat)
-```
-
-Selection of the relevant observations (the ones from March to April)
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563768278, user_tz: -60, elapsed: 388, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 1000}
-# Filtering to retain only April 2026 and non-zero prices
+# Filtering the dataset to retain only observations with a checkout date in March or April 2026 and with a non-null price
 df_listing_essentials_a26 = df_listing_essentials.copy()
 condition_date = (df_listing_essentials_a26['price_quote_checkout_date'].dt.year == 2026) & (df_listing_essentials_a26['price_quote_checkout_date'].dt.month <= 4)
 condition_prix = df_listing_essentials_a26['price'].notna() & (df_listing_essentials_a26['price'] > 0)
 
+# Creating a new dataframe with the filtered data
 df_listing_cleaned = df_listing_essentials_a26[condition_date & condition_prix].copy()
 
 # Number of observations
-print(f"Number of obervations in df_listing_cleaned : {len(df_listing_cleaned)}")
-
-# Displaying observations and variables
-# Report - Table 1
-pd.set_option("display.max_columns", None)
-display(df_listing_cleaned.head())
-display (df_listing_cleaned.info())
+print(f"Number of observations after filtering for March and April 2026 and removing rows without prices : {len(df_listing_cleaned)}")
 ```
 
-
-### Reviews
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796136990623, user_tz: -60, elapsed: 1487, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
-#| colab: {base_uri: https://localhost:8080/, height: 629}
-df_reviews = pd.read_csv(data_path / "reviews.csv")
-display(df_reviews.head())
-display(df_reviews.tail())
-display(df_reviews.info())
-```
+#### Reviews Dataset
+For the 'reviews' dataset, we kept only 3 columns: 'listing_id', 'date' and 'comments'. The 'id' of the review was removed because it differs from the 'listing_id' and is therefore unnecessary. The 'reviewer_id' and 'reviewer_name' columns were also removed because they were not relevant to our analysis. The code, which retains only the necessary columns, can be found in the tab below.
 
 ```{python}
 #| executionInfo: {status: ok, timestamp: 1796137000399, user_tz: -60, elapsed: 173, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
 #| colab: {base_uri: https://localhost:8080/, height: 204}
+# Keeping only the necessary columns for the reviews dataset
 df_reviews_essentials = df_reviews[['listing_id',
                                     'date',
                                     'comments']]
-df_reviews_essentials.head()
 ```
 
+To process the data, we simply had to convert the 'date' column to the correct format, remove any null or unusable comments, and retain only the comments associated with the properties included in the final version of the 'listings' dataframe. These transformations can be found in the 'Spotting Mistakes and Missing Data' section.
+
+
+### Spotting Mistakes and Missing Data
+
+#### Listings Dataset
 ```{python}
-#| executionInfo: {status: ok, timestamp: 1796137003830, user_tz: -60, elapsed: 4, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
-#| colab: {base_uri: https://localhost:8080/}
-# Converting the 'date' column to datetime
-df_reviews_essentials['date'] = pd.to_datetime(df_reviews_essentials['date'])
+#| code-fold: true
+# Selected variables
+selected_columns = [
+    'id',
+    'hosts_time_as_host_years',
+    'hosts_time_as_host_months',
+    'host_is_superhost',
+    'neighbourhood_cleansed',
+    'latitude',
+    'longitude',
+    'room_type',
+    'accommodates',
+    'bathrooms',
+    'bedrooms',
+    'beds',
+    'amenities',
+    'price',
+    'price_quote_checkin_date',
+    'price_quote_checkout_date',
+    'number_of_reviews',
+    'review_scores_rating',
+    'review_scores_accuracy',
+    'review_scores_cleanliness',
+    'review_scores_checkin',
+    'review_scores_communication',
+    'review_scores_location',
+    'review_scores_value'
+]
+
+# Checking for missing values
+missing_values = df_listing_cleaned[selected_columns].isna().sum()
+total_missing = missing_values.sum()
+
+# Identifying columns with missing values
+missing_columns = missing_values[missing_values > 0].sort_values(ascending=False)
+
+# Checking ID uniqueness
+unique_ids = df_listing_cleaned['id'].is_unique
+
+# Preparing results
+results = (
+    f"- Are there any missing values in the selected variables? "
+    f"**{'Yes' if total_missing > 0 else 'No'}**\n"
+    f"- Total number of missing values: **{total_missing}**\n"
+)
+
+# Listing affected columns if missing values exist
+if total_missing > 0:
+    results += "- Columns containing missing values:\n"
+
+    for column, count in missing_columns.items():
+        results += f"    - `{column}`: **{count}**\n"
+
+# Adding ID uniqueness result
+results += (
+    f"- Are all listing IDs unique? "
+    f"**{'Yes' if unique_ids else 'No'}**"
+)
+
+# Displaying results
+display(Markdown(results))
 ```
 
+252 of our observations do not have review_scores. Given that this number is quite large and the scores are not central to our analysis, we have decided to retain these observations. We are, however, mindful that this may have a potential impact on the quality of our analysis. As for the 3 missing bedrooms, we have chosen to remove these rows, as doing so will not significantly affect the interpretability of our analyses. Regarding the 11 missing beds, this variable will be used very rarely, so we have decided to keep the rows. Furthermore, as it is difficult to imagine a property without a bed, these are likely to be errors.
+
+All the other transformations can be found in the code tab above, accompanied by an explanatory comment.
+
 ```{python}
-#| executionInfo: {status: ok, timestamp: 1796137005296, user_tz: -60, elapsed: 38, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
-#| colab: {base_uri: https://localhost:8080/, height: 210}
-# Removal of observations with empty or null comments
-print(f"Number of comments before cleaning : {len(df_reviews_essentials)}")
+#| code-fold: true
+df_listing_cleaned = df_listing_cleaned.copy()
 
-df_reviews_essentials = df_reviews_essentials.dropna(subset=['comments'])
+# 1. Dropping rows with missing bedrooms
+df_listing_cleaned.dropna(subset=['bedrooms'], inplace=True)
 
-df_reviews_cleaned = df_reviews_essentials[df_reviews_essentials['comments'].str.strip() != ""].copy()
+# 2. Merging host experience variables
+if "hosts_time_as_host_years" in df_listing_cleaned.columns:
+    df_listing_cleaned["hosts_time_as_host_months"] += (df_listing_cleaned["hosts_time_as_host_years"] * 12)
+    df_listing_cleaned.drop(columns=["hosts_time_as_host_years"], inplace=True)
 
-print(f"Number of comments after cleaning : {len(df_reviews_cleaned)}")
+# 3. Cleaning and converting the price variable
+df_listing_cleaned['price'] = (df_listing_cleaned['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False))
 
-# Converting 'comments' to string
-# Report - Table 2
-df_reviews_cleaned['comments'] = df_reviews_cleaned['comments'].astype('string')
-display(df_reviews_cleaned.dtypes)
+df_listing_cleaned['price'] = pd.to_numeric(df_listing_cleaned['price'], errors='coerce')
+
+# 4. Creating the price per person per night
+df_listing_cleaned["price_per_person"] = (df_listing_cleaned["price"] / df_listing_cleaned["accommodates"]).round(2)
+
+# 5. Creating logarithmic price variables
+df_listing_cleaned["log_price"] = (np.log(df_listing_cleaned["price"]).round(4))
+df_listing_cleaned["log_price_per_person"] = (np.log(df_listing_cleaned["price_per_person"]).round(4))
+
+# 6. Converting the Superhost variable to boolean
+df_listing_cleaned['host_is_superhost'] = (df_listing_cleaned['host_is_superhost'].replace({'t': True, 'f': False}).astype('boolean'))
+
+# 7. Converting categorical variables
+df_listing_cleaned['neighbourhood_cleansed'] = (df_listing_cleaned['neighbourhood_cleansed'].astype('category'))
+df_listing_cleaned['room_type'] = (df_listing_cleaned['room_type'].astype('category'))
+
+# 8. Converting date variables to datetime
+df_listing_cleaned['price_quote_checkin_date'] = pd.to_datetime(df_listing_cleaned['price_quote_checkin_date'])
+df_listing_cleaned['price_quote_checkout_date'] = pd.to_datetime(df_listing_cleaned['price_quote_checkout_date'])
+
+# 9. Creating stay duration variables
+df_listing_cleaned["quote_nights"] = (df_listing_cleaned['price_quote_checkout_date'] - df_listing_cleaned['price_quote_checkin_date']).dt.days
+
+df_listing_cleaned["stay_type"] = pd.cut(df_listing_cleaned['quote_nights'], bins=[0, 3, 6, 27, 10000], labels=['1-3 nights', '4-6 nights', '7-27 nights', '28+ nights'])
+
+# 10. Creating amenity-related variables
+
+def to_list(s):
+    if isinstance(s, list):
+        return [a.lower() for a in s]
+    if isinstance(s, str):
+        return [a.lower() for a in json.loads(s)]
+    return []
+
+key_amenities = {
+    'am_air_conditioning': 'air conditioning',
+    'am_dishwasher': 'dishwasher',
+    'am_free_parking': 'free parking',
+    'am_balcony': 'balcony',
+    'am_elevator': 'elevator',
+    'am_view': 'view'
+}
+
+amen_list = df_listing_cleaned['amenities'].apply(to_list)
+
+df_listing_cleaned['n_amenities'] = amen_list.apply(len)
+
+for col, word in key_amenities.items():
+    df_listing_cleaned[col] = amen_list.apply(
+        lambda lst: int(any(word in a for a in lst))
+    )
+
+amen_features = ['n_amenities'] + list(key_amenities)
+
+# 11. Displaying a summary of the transformations
+display(Markdown(
+    "- Host experience expressed in months.\n"
+    "- Prices converted to numerical values.\n"
+    "- Price per person and logarithmic price variables created.\n"
+    "- Boolean, categorical and date variables converted.\n"
+    "- Stay duration and stay categories created.\n"
+    "- Number of amenities and six amenity indicators created.\n"
+    f"- Final number of variables: **{df_listing_cleaned.shape[1]}**."
+))
+
+# Amenities summary
+display(Markdown(
+    f"**Listings without any amenity listed:** "
+    f"{(df_listing_cleaned['n_amenities'] == 0).sum()}"
+))
+
+amenities_summary = (
+    df_listing_cleaned[list(key_amenities)].mean() * 100
+).reset_index()
+
+amenities_summary.columns = ['Amenity', 'Share of listings (%)']
+
+amenities_summary['Amenity'] = (
+    amenities_summary['Amenity'].map(key_amenities).str.capitalize()
+)
+
+display(
+    amenities_summary.style.hide(axis="index").format({
+        "Share of listings (%)": "{:.2f}%"
+    })
+)
 ```
 
+
+#### Reviews Dataset
+
 ```{python}
-#| executionInfo: {status: ok, timestamp: 1796137007974, user_tz: -60, elapsed: 28, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
-#| colab: {base_uri: https://localhost:8080/, height: 397}
-# Filter the reviews to keep only those properties listed in 'df_listing_cleaned'
+#| code-fold: true
+# Selected variables
+selected_review_columns = ['listing_id', 'date', 'comments']
+
+# Checking for missing values
+missing_reviews = df_reviews_essentials[selected_review_columns].isna().sum()
+total_missing_reviews = missing_reviews.sum()
+
+# Identifying columns with missing values
+missing_review_columns = missing_reviews[missing_reviews > 0].sort_values(ascending=False)
+
+# Checking listing ID uniqueness
+unique_listing_ids = df_reviews_essentials['listing_id'].is_unique
+
+# Preparing results
+results = (
+    f"- Are all listing IDs unique? "
+    f"**{'Yes' if unique_listing_ids else 'No'}**\n"
+    f"- Are there any missing values in the selected variables? "
+    f"**{'Yes' if total_missing_reviews > 0 else 'No'}**\n"
+    f"- Total number of missing values: **{total_missing_reviews}**\n"
+)
+
+# Listing affected columns if missing values exist
+if total_missing_reviews > 0:
+    results += "- Columns containing missing values:\n"
+
+    for column, count in missing_review_columns.items():
+        results += f"    - `{column}`: **{count}**\n"
+
+# Displaying results
+display(Markdown(results))
+```
+
+Not all IDs are unique, as properties may have more than one comment and therefore have several rows for the same property ID. As only five lines contain missing or empty comment, we have decided to delete them. This minimal data loss is acceptable and preserves the integrity of our performance analysis.
+
+```{python}
+#| code-fold: true
+df_reviews_cleaned = df_reviews_essentials.copy()
+
+# Initial number of observations
+initial_reviews = len(df_reviews_cleaned)
+
+# 1. Converting the date variable to datetime
+df_reviews_cleaned['date'] = pd.to_datetime(df_reviews_cleaned['date'])
+
+# 2. Removing observations with missing comments
+missing_comments = df_reviews_cleaned['comments'].isna().sum()
+df_reviews_cleaned = df_reviews_cleaned.dropna(subset=['comments']).copy()
+
+# 3. Removing observations with empty comments
+empty_comments = (df_reviews_cleaned['comments'].str.strip() == "").sum()
+df_reviews_cleaned = df_reviews_cleaned[df_reviews_cleaned['comments'].str.strip() != ""].copy()
+
+# 4. Converting comments to string
+df_reviews_cleaned['comments'] = (df_reviews_cleaned['comments'].astype('string'))
+
+# 5. Retaining reviews associated with selected listings
+reviews_before_filtering = len(df_reviews_cleaned)
 df_reviews_cleaned = df_reviews_cleaned[df_reviews_cleaned['listing_id'].isin(df_listing_cleaned['id'])].copy()
+excluded_reviews = reviews_before_filtering - len(df_reviews_cleaned)
 
-# Displaying information
-print(f"Number of comments before filtering : {len(df_reviews_essentials)}")
-print(f"Number of comments after filtering : {len(df_reviews_cleaned)}")
+# 6. Displaying a summary of the transformations
+display(Markdown(
+    "- Date variable converted to datetime.\n"
+    f"- Reviews with missing comments removed: **{missing_comments:,}**.\n"
+    f"- Reviews with empty comments removed: **{empty_comments:,}**.\n"
+    "- Comments converted to string.\n"
+    f"- Reviews associated with excluded listings removed: **{excluded_reviews:,}**.\n"
+    f"- Initial number of reviews: **{initial_reviews:,}**.\n"
+    f"- Final number of reviews: **{len(df_reviews_cleaned):,}**.\n"
+    f"- Percentage of reviews retained: **{len(df_reviews_cleaned) / initial_reviews:.2%}**."
+))
+```
+
+
+### Listing Anomalies and Outliers
+Before outling any anomalies or outliers of the 'listings' dataframe, we chose not to consider any raw comment as outliers so that we can gather as many comments as possible, even though they might be very short or very long. However, we did set some parameters in our vectorisation but they do not remove any raw comments. The anomalies and outliers analysis of the 'listings' dataframe can be found below.
+
+```{python}
+#| code-fold: true
+#| label: tbl-price-statistics
+#| tbl-cap: "Descriptive statistics of price variables"
+price_variables = ['price', 'price_per_person']
+
+price_stats = df_listing_cleaned[price_variables].describe().T
+
+price_stats['IQR'] = price_stats['75%'] - price_stats['25%']
+price_stats['skewness'] = df_listing_cleaned[price_variables].skew()
+
+price_stats = price_stats.rename(columns={
+    'count': 'Observations',
+    'mean': 'Mean',
+    'std': 'Std. deviation',
+    'min': 'Minimum',
+    '25%': 'Q1',
+    '50%': 'Median',
+    '75%': 'Q3',
+    'max': 'Maximum',
+    'skewness': 'Skewness'
+})
+
+display(price_stats.style.format("{:.2f}"))
+```
+
+The nightly price is very skewed: the median is 148, the mean 213, 75 % of the listings cost less than 211, but the maximum reaches 15,977. The price per person shows the same pattern (median of 68, maximum of 2,863).
+
+```{python}
+#| code-fold: true
+#| label: fig-price-boxplots
+#| fig-cap: "Distribution of original and log-transformed price variables"
+fig, axes = plt.subplots(2, 2, figsize=(12, 7))
+
+variables = [
+    ('price', 'Price per night (CHF)'),
+    ('price_per_person', 'Price per person per night (CHF)'),
+    ('log_price', 'Log-transformed price'),
+    ('log_price_per_person', 'Log-transformed price per person')
+]
+
+for ax, (variable, title) in zip(axes.flatten(), variables):
+    sns.boxplot(
+        x=df_listing_cleaned[variable].replace([np.inf, -np.inf], np.nan),
+        ax=ax
+    )
+    ax.set_title(title)
+    ax.set_xlabel('')
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| code-fold: true
+#| label: tbl-price-outliers
+#| tbl-cap: "Comparison of IQR and z-score outlier detection methods"
+outlier_results = []
+
+for variable in ['price', 'price_per_person',
+                 'log_price', 'log_price_per_person']:
+
+    values = df_listing_cleaned[variable].replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
+
+    # IQR method
+    Q1 = values.quantile(0.25)
+    Q3 = values.quantile(0.75)
+    IQR = Q3 - Q1
+
+    lower_bound = Q1 - 1.5 * IQR
+    upper_bound = Q3 + 1.5 * IQR
+
+    iqr_outliers = (
+        (values < lower_bound) | (values > upper_bound)
+    ).sum()
+
+    # Z-score method
+    z_scores = (values - values.mean()) / values.std(ddof=0)
+    z_outliers = (z_scores.abs() > 3).sum()
+
+    # Storing results
+    outlier_results.append({
+        'Variable': variable,
+        'Observations': len(values),
+        'IQR lower bound': lower_bound,
+        'IQR upper bound': upper_bound,
+        'IQR outliers': iqr_outliers,
+        'IQR outliers (%)': iqr_outliers / len(values) * 100,
+        'Z-score outliers': z_outliers,
+        'Z-score outliers (%)': z_outliers / len(values) * 100
+    })
+
+outlier_summary = pd.DataFrame(outlier_results)
+
+display(outlier_summary.style.hide(axis="index").format({
+    'IQR lower bound': '{:.2f}',
+    'IQR upper bound': '{:.2f}',
+    'IQR outliers (%)': '{:.2f}%',
+    'Z-score outliers (%)': '{:.2f}%'
+}))
+```
+
+We are seeing some extreme values, but the figures do not appear to be cause for concern. Indeed, it seems logical that there should be a wide range of prices, as certain variables can have a significant impact on price, such as the number of passengers that can be accommodated. We therefore consider this distribution to be an integral part of our dataset and that the values are usable.
+
+```{python}
+# Selecting the 10 most expensive listings per person
+outlier_columns = [
+    'id', 'neighbourhood_cleansed', 'room_type',
+    'accommodates', 'quote_nights', 'price', 'price_per_person'
+]
+
+display(
+    df_listing_cleaned[outlier_columns]
+    .nlargest(10, 'price_per_person')
+    .style.hide(axis="index")
+    .format({
+        'price': '{:.2f}',
+        'price_per_person': '{:.2f}'
+    })
+)
+```
+
+The ten most expensive listings are all entire homes, for example 15,977 for 8 guests, 5,726 for an apartment of 2 guests with one bedroom, and 3,900 for 6 guests. These figures may seem high, but we have made the assumption that all the values in the dataset are correct. We cannot arbitrarily remove columns simply because we believe them to be incorrect. However, we are mindful of these outliers and may, on occasion, exclude the most expensive 1% from our analysis.
+
+```{python}
+#| code-fold: true
+# Descriptive statistics
+display(
+    df_listing_cleaned[['quote_nights']]
+    .describe().T.style.format("{:.2f}")
+)
+
+# Distribution of stay categories
+stay_summary = df_listing_cleaned['stay_type'].value_counts(
+    sort=False
+).to_frame('Number of listings')
+
+stay_summary['Share (%)'] = (
+    stay_summary['Number of listings'] /
+    len(df_listing_cleaned) * 100
+)
+
+display(stay_summary.style.format({
+    'Share (%)': '{:.2f}%'
+}))
+
+# Visualisation
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+sns.boxplot(
+    x=df_listing_cleaned['quote_nights'],
+    ax=axes[0]
+)
+
+axes[0].set_title('Distribution of stay duration')
+axes[0].set_xlabel('Number of nights')
+
+sns.countplot(
+    data=df_listing_cleaned,
+    x='stay_type',
+    ax=axes[1]
+)
+
+axes[1].set_title('Distribution of stay categories')
+axes[1].set_xlabel('Stay duration')
+axes[1].set_ylabel('Number of listings')
+
+plt.tight_layout()
+plt.show()
+```
+
+The median simulated stay is 2 nights, more than 96% last 5 nights or less and the longest lasts 18 nights. 1,013 listings have a stay of 1 to 3 nights, 165 of 4 to 6 nights and 42 of 7 to 27 nights, and none of 28 nights or more (monthly rentals). Prices for longer stays may include a discount, but only 3% of the listings are concerned. We kept all listings and mention this as a limit of the study.
+
+```{python}
+#| code-fold: true
+# Number and proportion of listings per room type
+room_summary = df_listing_cleaned.groupby(
+    'room_type', observed=True
+).agg(
+    Listings=('id', 'count'),
+    Median_price=('price', 'median'),
+    Median_price_per_person=('price_per_person', 'median')
+)
+
+room_summary['Share (%)'] = (
+    room_summary['Listings'] /
+    len(df_listing_cleaned) * 100
+)
+
+room_summary = room_summary.sort_values(
+    'Listings', ascending=False
+)
+
+display(room_summary.style.format({
+    'Median_price': '{:.2f}',
+    'Median_price_per_person': '{:.2f}',
+    'Share (%)': '{:.2f}%'
+}))
+
+# Visualisation
+plt.figure(figsize=(9, 4))
+
+ax = sns.barplot(
+    x=room_summary['Listings'],
+    y=room_summary.index
+)
+
+ax.bar_label(ax.containers[0], padding=5)
+
+plt.title('Distribution of listings by room type')
+plt.xlabel('Number of listings')
+plt.ylabel('Room type')
+plt.xlim(0, room_summary['Listings'].max() * 1.15)
+
+plt.tight_layout()
+plt.show()
+```
+
+It is impossible to assess the quality of the data for 'Private rooms' and 'Hotel rooms' given their small number. However, as these accommodation options are available to rent, they must be taken into account. In any case, the very low median price per person for 'Private rooms' and the very high median price for 'Hotel rooms' do seem to make sense.
+
+```{python}
+#| code-fold: true
+#| label: fig-municipality-distribution
+#| fig-cap: "Distribution of Airbnb listings across municipalities"
+# Number and proportion of listings per municipality
+municipality_summary = (
+    df_listing_cleaned['neighbourhood_cleansed']
+    .value_counts()
+    .to_frame('Number of listings')
+)
+
+# Removing municipalities without observations
+municipality_summary = municipality_summary[
+    municipality_summary['Number of listings'] > 0
+].copy()
+
+municipality_summary['Share (%)'] = (
+    municipality_summary['Number of listings'] /
+    len(df_listing_cleaned) * 100
+)
+
+# Highlighting the municipality of Geneva
+colors = [
+    '#21618C' if municipality.lower() in ['genève', 'geneva']
+    else '#BFC9CA'
+    for municipality in municipality_summary.index
+]
+
+# Visualisation
+fig, ax = plt.subplots(
+    figsize=(10, max(5, len(municipality_summary) * 0.32))
+)
+
+bars = ax.barh(
+    municipality_summary.index,
+    municipality_summary['Number of listings'],
+    color=colors
+)
+
+# Adding the number and proportion of listings
+labels = [
+    f"{count:,} ({share:.1f}%)"
+    for count, share in zip(
+        municipality_summary['Number of listings'],
+        municipality_summary['Share (%)']
+    )
+]
+
+ax.bar_label(bars, labels=labels, padding=5)
+
+ax.invert_yaxis()
+ax.set_title('Distribution of listings by municipality')
+ax.set_xlabel('Number of listings')
+ax.set_ylabel('Municipality')
+ax.set_xlim(0, municipality_summary['Number of listings'].max() * 1.30)
+
+sns.despine()
+plt.tight_layout()
+plt.show()
+```
+
+The commune of Geneva contains 846 of the 1,220 listings (69 %), so the municipality distinguishes little between the listings. For this reason we also computed the distance to the city center from the coordinates. For the sake of clarity, we will also group together municipalities with very few properties.
+
+```{python}
+#| code-fold: true
+rating_variables = [
+    'review_scores_rating',
+    'review_scores_accuracy',
+    'review_scores_cleanliness',
+    'review_scores_checkin',
+    'review_scores_communication',
+    'review_scores_location',
+    'review_scores_value'
+]
+
+# Descriptive statistics
+rating_stats = df_listing_cleaned[rating_variables].describe().T
+
+# Share of high ratings among non-missing observations
+rating_stats['Share >= 4.5 (%)'] = (
+    df_listing_cleaned[rating_variables].ge(4.5).sum() /
+    df_listing_cleaned[rating_variables].count() * 100
+)
+
+rating_stats['Share = 5 (%)'] = (
+    df_listing_cleaned[rating_variables].eq(5).sum() /
+    df_listing_cleaned[rating_variables].count() * 100
+)
+
+display(rating_stats.style.format("{:.2f}"))
+
+# Histogram of overall rating
+plt.figure(figsize=(9, 4))
+
+sns.histplot(
+    data=df_listing_cleaned,
+    x='review_scores_rating',
+    bins=np.linspace(1, 5, 21)
+)
+
+plt.title('Distribution of overall review scores')
+plt.xlabel('Overall rating')
+plt.ylabel('Number of listings')
+plt.xlim(1, 5)
+
+plt.tight_layout()
+plt.show()
+
+# Comparison of rating dimensions
+plt.figure(figsize=(10, 5))
+
+sns.boxplot(
+    data=df_listing_cleaned[rating_variables],
+    orient='h'
+)
+
+plt.title('Distribution of review scores by dimension')
+plt.xlabel('Review score')
+plt.ylabel('')
+plt.xlim(1, 5)
+
+plt.tight_layout()
+plt.show()
+```
+
+The ratings are concentrated between 4 and 5 (overall rating: median of 4.82), which leaves little variation between listings. The few ratings below 4 probably rely on very few reviews and are therefore not part of the standards. Consequently, a mark of 4 is already regarded as a very poor mark. The standard is heavily skewed to the right. This is also a factor to bear in mind.
+
+
+## Final cleaned datasets
+
+```{python}
+#| code-fold: true
+# Displaying all columns
+pd.set_option('display.max_columns', None)
+
+# 1. Final listings dataset
+display(Markdown(
+    "### Cleaned listings dataset\n"
+    f"- Number of observations: **{df_listing_cleaned.shape[0]:,}**\n"
+    f"- Number of variables: **{df_listing_cleaned.shape[1]}**\n"
+    f"- Number of unique listings: **{df_listing_cleaned['id'].nunique():,}**"
+))
+
+display(df_listing_cleaned.head())
+
+# 2. Final reviews dataset
+display(Markdown(
+    "### Cleaned reviews dataset\n"
+    f"- Number of observations: **{df_reviews_cleaned.shape[0]:,}**\n"
+    f"- Number of variables: **{df_reviews_cleaned.shape[1]}**\n"
+    f"- Number of unique listings: **{df_reviews_cleaned['listing_id'].nunique():,}**"
+))
+
 display(df_reviews_cleaned.head())
-
-df_reviews_cleaned.dtypes
 ```
-
-
-### Calendar
-
-```{python}
-#| colab: {base_uri: https://localhost:8080/, height: 620}
-#| executionInfo: {status: ok, timestamp: 1796564459394, user_tz: -60, elapsed: 2856, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-df_calendar = pd.read_csv(data_path / "calendar.csv")
-display(df_calendar.head())
-display(df_calendar.tail())
-display(df_calendar.info())
-```
-
-```{python}
-#| colab: {base_uri: https://localhost:8080/, height: 206}
-#| executionInfo: {status: ok, timestamp: 1796564460263, user_tz: -60, elapsed: 27, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-df_calendar_essentials = df_calendar[['listing_id',
-                                    'date',
-                                    'available']]
-df_calendar_essentials.head()
-```
-
-```{python}
-#| colab: {base_uri: https://localhost:8080/}
-#| executionInfo: {status: ok, timestamp: 1796564462509, user_tz: -60, elapsed: 6, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Converting the 'date' column to datetime
-df_calendar_essentials['date'] = pd.to_datetime(df_calendar_essentials['date'])
-```
-
-```{python}
-#| colab: {base_uri: https://localhost:8080/}
-#| executionInfo: {status: ok, timestamp: 1796564463377, user_tz: -60, elapsed: 17, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Converting the 'available' column to boolean
-df_calendar_essentials['available'] = df_calendar_essentials['available'].map({'t': True, 'f': False})
-```
-
-```{python}
-#| colab: {base_uri: https://localhost:8080/, height: 436}
-#| executionInfo: {status: ok, timestamp: 1796564464883, user_tz: -60, elapsed: 65, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-# Keeping the accommodations listed in 'df_listing_cleaned' and the dates for March–April 2026
-df_calendar_cleaned = df_calendar_essentials[(df_calendar_essentials['listing_id'].isin(df_listing_cleaned['id'])) & (df_calendar_essentials['date'].between('2026-03-01', '2026-04-30'))].copy()
-
-# Displaying information
-print(f"Number of lines before filtering : {len(df_calendar_essentials)}")
-print(f"Number of lines after filtering : {len(df_calendar_cleaned)}")
-print(f"Number of individual accommodations : {df_calendar_cleaned['listing_id'].nunique()}")
-print(f"Period : {df_calendar_cleaned['date'].min()} au {df_calendar_cleaned['date'].max()}")
-
-display(df_calendar_cleaned.head())
-
-df_calendar_cleaned.dtypes
-```
-
-
-## Data limitations
-
