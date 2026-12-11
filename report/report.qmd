@@ -62,7 +62,7 @@ execute:
 
 <!-- {{< include sections/_introduction.qmd >}} -->
 {{< include sections/_data.qmd >}}
-<!-- {{< include sections/_eda.qmd >}} -->
+{{< include sections/_eda.qmd >}}
 <!-- {{< include sections/_analysis.qmd >}} -->
 <!-- {{< include sections/_conclusion.qmd >}} -->
 
