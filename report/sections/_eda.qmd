@@ -34,7 +34,9 @@ For **every plot** you create, you must:
 **A plot without interpretation is meaningless.** Your grade depends heavily on the quality of your interpretations, not just the number of plots you create.
 :::
 
-## Univariate Analysis
+## EDA - Listings
+
+### Univariate Analysis
 We first examine the price variables individually to understand their distribution, central tendency and spread.
 
 _Examine each variable individually to understand its distribution, central tendency, and spread._
@@ -47,17 +49,20 @@ _Examine each variable individually to understand its distribution, central tend
 #| executionInfo: {status: ok, timestamp: 1796563774983, user_tz: -60, elapsed: 1700, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 #| colab: {base_uri: https://localhost:8080/, height: 317}
 
+#| label: fig-price-distribution
+#| fig-cap: "Figure 1: Distribution of the nightly price (left), of its logarithm (centre) and of the logarithm of the price per person (right)"
+
 df_EDA = df_listing_cleaned.copy()
 #report - Figure 1 (regroupe les 2 graphes précédents)
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
 
 sns.histplot(df_EDA['price'], bins=60, ax=axes[0])
-axes[0].set(title='Nightly price', xlabel='Price per night (CHF)', ylabel='Number of listings')
+axes[0].set(title='Nightly price', xlabel='Price per night ($)', ylabel='Number of listings')
 
 sns.histplot(df_EDA['log_price'], bins=40, ax=axes[1])
 med = df_EDA['log_price'].median()
 axes[1].axvline(med, color='red', linestyle='--', label=f"Median ({np.exp(med):.0f} CHF)")
-axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)', ylabel='Number of listings')
+axes[1].set(title='Log of nightly price', xlabel='log(price in $)', ylabel='Number of listings')
 axes[1].legend()
 
 sns.histplot(df_EDA['log_price_per_person'], bins=40, ax=axes[2])
@@ -69,107 +74,67 @@ axes[2].legend()
 plt.tight_layout()
 plt.show()
 ```
-```{python}
-#| label: fig-performance-dist
-#| fig-cap: "Distribution of performance scores showing approximately normal distribution"
-# Code visibility controlled by format settings in report.qmd
-
-import matplotlib.pyplot as plt
-import seaborn as sns
-import pandas as pd
-import numpy as np
-
-# Set publication-quality style
-sns.set_theme(style="whitegrid", context="notebook", 
-              palette="colorblind", font_scale=1.1)
-
-# Create dummy data for demonstration
-np.random.seed(42)
-dummy_performance = pd.DataFrame({
-    "instructor": np.random.choice(["Ilia", "Jane", "John"], size=200),
-    "performance": np.random.normal(0.90, 0.05, size=200).clip(0, 1)
-})
-
-# Create figure
-fig, ax = plt.subplots(figsize=(8, 5))
-
-# Histogram with KDE
-sns.histplot(data=dummy_performance, x="performance", kde=True, 
-             bins=30, color='steelblue', alpha=0.6, ax=ax,
-             edgecolor='black', linewidth=0.5)
-
-# Customize plot
-ax.set_title("Distribution of Student Performance Scores", 
-             fontsize=14, fontweight='bold', pad=15)
-ax.set_xlabel("Performance Score", fontsize=12)
-ax.set_ylabel("Frequency", fontsize=12)
-ax.grid(True, alpha=0.3, linestyle='--')
-
-# Add mean line
-mean_perf = dummy_performance["performance"].mean()
-ax.axvline(mean_perf, color='red', linestyle='--', linewidth=2, 
-           label=f'Mean = {mean_perf:.3f}')
-ax.legend(fontsize=10)
-
-plt.tight_layout()
-plt.show()
-```
 
 ## Summary Statistics
 
 ```{python}
-#| label: tbl-summary-stats
-#| tbl-cap: "Summary statistics for performance scores"
-# Code visibility controlled by format settings in report.qmd
+#| executionInfo: {status: ok, timestamp: 1796563814430, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 269}
+#| label: tbl-summary-statistics
+#| tbl-cap: "Table 3: Summary statistics of the main variables (1,223 listings; ratings available for 971 listings)"
 
-# Display comprehensive summary statistics
-summary_stats = dummy_performance["performance"].describe()
-print("\n=== Performance Summary Statistics ===")
-print(summary_stats.to_string())
+# Report - Table 3
+vars_t3 = {'price': 'Nightly price (CHF)',
+           'price_per_person': 'Price per person (CHF)',
+           'accommodates': 'Capacity (guests)',
+           'bedrooms': 'Bedrooms',
+           'bathrooms': 'Bathrooms',
+           'review_scores_rating': 'Overall rating (1-5)'}
 
-# Additional statistics
-print(f"\nSkewness: {dummy_performance['performance'].skew():.3f}")
-print(f"Kurtosis: {dummy_performance['performance'].kurtosis():.3f}")
+t3 = df_EDA[list(vars_t3)].describe().T
+t3['Skew.'] = df_EDA[list(vars_t3)].skew()
+t3['Kurt.'] = df_EDA[list(vars_t3)].kurt()
+t3 = t3.rename(index=vars_t3, columns={'count': 'N', 'mean': 'Mean', 'std': 'Std', 'min': 'Min',
+                                       '50%': 'Median', 'max': 'Max'})
+t3 = t3[['N', 'Mean', 'Std', 'Min', '25%', 'Median', '75%', 'Max', 'Skew.', 'Kurt.']]
+t3.index.name = 'Variable'
+
+display(t3.style.format('{:,.2f}').format('{:,.0f}', subset=['N']))
 ```
 
 ## Box Plot
 
 ```{python}
-#| label: fig-performance-box
-#| fig-cap: "Box plot showing the five-number summary and outliers"
-# Code visibility controlled by format settings in report.qmd
+#| executionInfo: {status: ok, timestamp: 1796563820047, user_tz: -60, elapsed: 563, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 327}
+#| label: fig-eda-price-boxplots
+#| fig-cap: "Figure 2:  Box plots of the nightly price (left) and of its logarithm (right)"
 
-fig, ax = plt.subplots(figsize=(6, 4))
-
-# Box plot
-bp = ax.boxplot(dummy_performance["performance"], vert=True, patch_artist=True,
-                label=["Performance"],
-                boxprops=dict(facecolor='lightblue', edgecolor='black', linewidth=1.5),
-                medianprops=dict(color='red', linewidth=2),
-                whiskerprops=dict(color='black', linewidth=1.5),
-                capprops=dict(color='black', linewidth=1.5))
-
-ax.set_title("Performance Score Distribution (Box Plot)", 
-             fontsize=13, fontweight='bold', pad=15)
-ax.set_ylabel("Performance Score", fontsize=11)
-ax.grid(True, axis='y', alpha=0.3, linestyle='--')
-
+# Report - Figure 2
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
+sns.boxplot(x=df_EDA['price'], ax=axes[0], color='lightsteelblue')
+axes[0].set(title='Nightly price', xlabel='Price per night (CHF)')
+sns.boxplot(x=df_EDA['log_price'], ax=axes[1], color='lightsteelblue')
+axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)')
 plt.tight_layout()
 plt.show()
 ```
 
 :::
 
-Figure 1 (left) shows that the nightly price is strongly right-skewed: almost all listings are compressed into the first bars of the histogram (75% cost less than 211 CHF and 99% less than 1,035 CHF), but a handful reach several thousand francs. This long right tail suggests that a small luxury segment coexists with a large mass of standard offers. In Geneva, this segment may serve the international and high-income clientele attracted by international organisations and major events. Taking the logarithm (Figure 1, centre) produces a much more symmetric, bell-shaped distribution. We therefore use the log of the price in the rest of the analysis: it limits the influence of extreme values and allows the effects of characteristics to be read as percentage changes, as is usual in hedonic price models.
+@fig-price-distribution (left) shows that the nightly price is strongly right-skewed: almost all listings are compressed into the first bars of the histogram (75% cost less than 211 CHF and 99% less than 1,035 CHF), but a handful reach several thousand francs. This long right tail suggests that a small luxury segment coexists with a large mass of standard offers. In Geneva, this segment may serve the international and high-income clientele attracted by international organisations and major events. Taking the logarithm (@fig-price-distribution, centre) produces a much more symmetric, bell-shaped distribution. We therefore use the log of the price in the rest of the analysis: it limits the influence of extreme values and allows the effects of characteristics to be read as percentage changes, as is usual in hedonic price models.
 
-Because larger accommodations are naturally more expensive, we also computed the price per person, shown in log form in Figure 1 (right), which allows municipalities and room types to be compared independently of the size of the listings.
+Because larger accommodations are naturally more expensive, we also computed the price per person, shown in log form in @fig-price-distribution (right), which allows municipalities and room types to be compared independently of the size of the listings.
+
+@tbl-summary-statistics confirms these patterns. The typical listing is small: the median capacity is 2 guests and the median number of bedrooms is 1. The median nightly price is 148 CHF and half of the listings cost between 107 and 211 CHF, but the mean (213 CHF) is well above the median because of a few very expensive listings, and the maximum reaches 15,977 CHF. The median price per person is 68 CHF, with half of the listings between 51 and 91 CHF per person. Ratings are very high and concentrated, with a median of 4.82 out of 5.
+
+The skewness values point in the same direction: the nightly price (24.0) and the price per person (18.7) are extremely right-skewed, capacity is moderately right-skewed (2.5), and the overall rating is strongly left-skewed (−3.9), as most listings are rated close to the maximum of 5.
+
+The box plots in @fig-eda-price-boxplots confirm the presence of extreme values: on the raw scale (left), the box is compressed near zero and many listings appear as outliers above the upper whisker, the most extreme reaching 15,977 CHF. On the log scale (right), the distribution is much more balanced and only a few listings remain outside the whiskers. As discussed in the Data section, these extreme prices are not all errors, but they are not representative of the Geneva market so using the logarithm limits their influence.
 
 
-## Bivariate Analysis
-
-Explore relationships between two variables. 
-
-Our univariate analysis in @fig-performance-dist revealed that performance scores follow an approximately normal distribution with a mean of 0.90. The box plot (@fig-performance-box) confirmed this finding and helped identify a few outliers at the lower end of the distribution.
+### Bivariate Analysis
+Our univariate analysis in Figures 1 and 2 revealed a strongly skewed price distribution, which we analyse on a log scale. We now examine how the price varies with the characteristics of the listings: size, type of accommodation, location and host status.
 
 ::: {.callout-tip}
 ## How to Reference Figures
@@ -196,67 +161,6 @@ Use `@fig-label` syntax to reference figures in your text. Quarto automatically 
 "As seen in @fig-correlation-matrix, there is a strong positive correlation..."
 :::
 
-Now let's examine how performance varies across different instructors.
-
-::: {.panel-tabset}
-
-## Grouped Comparison
-
-```{python}
-#| label: fig-performance-by-instructor
-#| fig-cap: "Performance scores grouped by instructor showing variation across instructors"
-# Code visibility controlled by format settings in report.qmd
-
-fig, ax = plt.subplots(figsize=(8, 5))
-
-# Violin plot with individual points
-sns.violinplot(data=dummy_performance, x="instructor", y="performance", 
-               ax=ax, inner="box", palette="Set2", linewidth=1.5,
-               edgecolor='black')
-
-# Overlay individual points
-sns.swarmplot(data=dummy_performance, x="instructor", y="performance", 
-              ax=ax, color='black', alpha=0.3, size=3)
-
-# Customize
-ax.set_title("Performance Scores by Instructor", 
-             fontsize=14, fontweight='bold', pad=15)
-ax.set_xlabel("Instructor", fontsize=12)
-ax.set_ylabel("Performance Score", fontsize=12)
-ax.grid(True, axis='y', alpha=0.3, linestyle='--')
-
-plt.tight_layout()
-plt.show()
-```
-
-## Statistical Test
-
-```{python}
-#| label: tbl-anova-test
-#| tbl-cap: "ANOVA test results for performance differences across instructors"
-# Code visibility controlled by format settings in report.qmd
-
-from scipy import stats
-
-# Group data by instructor
-groups = [group["performance"].values 
-          for name, group in dummy_performance.groupby("instructor")]
-
-# Perform ANOVA
-f_stat, p_value = stats.f_oneway(*groups)
-
-print("\n=== ANOVA Test Results ===")
-print(f"F-statistic: {f_stat:.4f}")
-print(f"P-value: {p_value:.4f}")
-print(f"\nInterpretation: {'Significant' if p_value < 0.05 else 'Not significant'} difference at α=0.05")
-
-# Group means
-print("\n=== Group Means ===")
-print(dummy_performance.groupby("instructor")["performance"].mean().to_string())
-```
-
-:::
-
 ::: {.callout-important}
 ## Plot Quality Requirements
 
@@ -271,10 +175,454 @@ Every plot in your report should have:
 
 **Poor plots = Poor grades!** Take time to make your visualizations publication-quality.
 :::
+#### Grouped comparison
 
-## Correlation Analysis
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563827539, user_tz: -60, elapsed: 2146, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 301}
+# Report - Figure 3
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+for ax, var in zip(axes, ['accommodates', 'bedrooms', 'bathrooms']):
+    sns.boxplot(data=df_EDA, x=var, y='log_price', ax=ax, color='lightsteelblue')
+    ax.set_title(f"Log price by {var}")
+    ax.set_ylabel('log(price in CHF)')
+    ax.set_xlabel({'accommodates': 'Capacity (guests)', 'bedrooms': 'Number of bedrooms', 'bathrooms': 'Number of bathrooms'}[var])
+plt.tight_layout()
+plt.show()
+```
+
+In Figure 3, we wanted to examine the link between the price and the capacity, number of bedrooms and number of bathrooms. It shows a clear staircase pattern: the median price generally rises with the number of guests, bedrooms and bathrooms. This is in line with Gyódi and Nawaro (2021), who found that size attributes significantly explain Airbnb prices in ten European cities.
+
+The increase is most regular for capacity, from 1 to about 6 guests, after which prices level off. Listings with 0 and 1 bedroom have similar prices, probably because listings with 0 bedrooms are mostly studios. The pattern is noisier for bathrooms, which include half-bathrooms (a toilet without shower), and the lowest prices are found for listings with half a bathroom, probably rooms without a private bathroom.
+
+Beyond about 8 guests or 5 bedrooms, very few listings fall into each category, so their medians are not reliable. One listing for 16 guests is even priced at about 50 CHF, which suggests a shared room or an error. This leads us to cap capacity at 8 guests and bedrooms at 5 in the models.
 
 ::: {.panel-tabset}
+
+## Box Plots
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563840886, user_tz: -60, elapsed: 620, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 399}
+# Report - Figure 4
+ordre1 = df_EDA.groupby('room_type', observed=True)['log_price'].median().sort_values().index
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Boxplot 1
+sns.boxplot(data=df_EDA, x='room_type', y='log_price', order=ordre1, color='lightsteelblue', ax=axes[0])
+axes[0].set(title="Log price by room type", xlabel='Room type', ylabel='log(price in CHF)')
+
+# Boxplot 2
+sns.boxplot(data=df_EDA, x='room_type', y='log_price_per_person', order=ordre1, color='lightsteelblue', ax=axes[1])
+axes[1].set(title="Log price per person by room type", xlabel='Room type', ylabel='log(price per person in CHF)')
+
+plt.tight_layout()
+plt.show()
+```
+
+## Summary statistics
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563827547, user_tz: -60, elapsed: 6, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 237}
+ # Report - Table 4
+t4 = (df_EDA.groupby('room_type', observed=True)
+      .agg(Listings=('price', 'count'),
+           median_price=('price', 'median'),
+           median_pp=('price_per_person', 'median'))
+      .sort_values('Listings', ascending=False))
+t4.index = t4.index.astype(str)
+t4.insert(1, 'Share (%)', t4['Listings'] / t4['Listings'].sum() * 100)
+t4 = t4.rename(columns={'median_price': 'Median price (CHF)',
+                        'median_pp': 'Median price per person (CHF)'})
+t4.loc['Total'] = [t4['Listings'].sum(), 100, np.nan, np.nan]
+t4.index.name = 'Room type'
+
+display(t4.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
+                         'Median price (CHF)': '{:.1f}',
+                         'Median price per person (CHF)': '{:.1f}'}, na_rep=''))
+```
+
+:::
+
+The Geneva market is dominated by two types of accommodation (Table 4): 800 entire homes or apartments (65%) and 415 private rooms (34%), while hotel rooms (2) and shared rooms (6) are marginal. 
+
+Figure 4 (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more.
+
+Part of this gap reflects size, since entire homes usually host more guests. When we compare only listings for 2 to 4 guests, the gap shrinks to 44% (median of 165 CHF against 114.5 CHF) but remains large. This premium may reflect the    of privacy: an entire home offers exclusive use of the kitchen and bathroom, which may matter for families and business travellers. Figure 4 (right) adds a nuance: per guest, both types cost almost the same (median of 66.8 CHF for entire homes and 68.5 CHF for private rooms), which suggests that a large part of the price gap comes from the number of guests accommodated.
+
+::: {.panel-tabset}
+
+## Box plots by municipality
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563845038, user_tz: -60, elapsed: 364, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 620}
+#report - Figure 5
+df_EDA_top = df_EDA.copy()
+
+nairbnb = df_EDA_top['neighbourhood_cleansed'].value_counts()
+df_EDA_top = df_EDA_top[df_EDA_top['neighbourhood_cleansed'].isin(nairbnb[nairbnb >= 15].index)]
+
+# number of listings under each municipality name
+df_EDA_top['commune_label'] = (df_EDA_top['neighbourhood_cleansed'].astype(str) + ' (n=' +
+                               df_EDA_top['neighbourhood_cleansed'].astype(str).map(nairbnb).astype(str) + ')')
+
+ordre2 = df_EDA_top.groupby('commune_label')['log_price_per_person'].median().sort_values().index
+plt.figure(figsize=(12, 5))
+sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
+plt.xticks(rotation=30, ha='right')
+plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
+plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+## Summary statistics
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563845038, user_tz: -60, elapsed: 364, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 620}
+
+print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_person'].agg(['count', 'median']).sort_values('median', ascending=False).round(1))
+```
+
+:::
+
+Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 848 of the 1,223 listings (69%), and only seven municipalities have at least 15 listings. Figure 5 compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 CHF in Thônex and 53.2 CHF in Lancy to 69.0 CHF in Carouge and 69.3 CHF in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. 
+
+Finally, we compared listings according to the host’s status. The superhost badge is awarded by Airbnb to hosts who meet criteria of high ratings and reliability, and could act as a quality signal allowing higher prices.
+
+Superhosts manage 260 of the 1,223 listings (21%), and their median price is 160.8 CHF against 143.0 CHF for other hosts, about 12% more. This difference is not explained by size, since the median listing has 2 guests and 1 bedroom in both groups. However, the prices of the two groups overlap widely, so this gap may not be meaningful, and the difference is not statistically significant (Mann-Whitney test, p = 0.087).
+
+#### Statistical test
+
+Because prices are strongly skewed, we used non-parametric tests, which compare ranks rather than means. The price gap between entire homes and private rooms is highly significant (Mann-Whitney test, p < 0.001), while the gap between superhosts and other hosts is not (p = 0.087). For municipalities, the significance of the differences is assessed in the regression, which also controls for size and room type (Table 7).
+
+We also looked at amenities, which previous studies identify as a price determinant (Chang & Li, 2021). Listings with each of the six selected amenities have higher median prices than those without, the largest gap being for dishwashers (Annex A7). However, part of this gap probably reflects size, as these amenities are more common in larger entire homes. The total number of amenities is only weakly related to the price (Spearman correlation of 0.19). We test whether amenities improve the prediction of prices in the third research question.
+
+#### Ratings overview   
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563830711, user_tz: -60, elapsed: 3166, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Report - Figure 6
+review_cols = [col for col in df_EDA.columns if col.startswith("review_scores_")]
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 13))
+bins = np.arange(1, 5.1, 0.1)
+
+for ax, col in zip(axes.flat, review_cols):
+    ax.hist(df_EDA[col].dropna(), bins=bins, edgecolor="white")
+    ax.set_title(col)
+    ax.set_xlabel("Rating (1–5)")
+    ax.set_ylabel("Number of listings")
+    ax.set_xticks([1, 2, 3, 4, 5])
+    ax.set_xlim(1, 5.05)
+
+[ax.set_title(c.replace('review_scores_rating', 'overall_rating').replace('review_scores_', '').replace('_', ' ').replace('checkin', 'check-in').capitalize()) for ax, c in zip(axes.flat, review_cols)]
+
+for ax in axes.flat[len(review_cols):]:
+    ax.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#print("Descriptive Statistics – Reviews columns")
+#display(df_EDA[review_cols].describe().T.round(2))
+```
+
+Figure 6 shows that all review scores are strongly left-skewed: for each category, most ratings lie between 4 and 5. This means that a rating of 4.5, for example, may not be as good as it seems.
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563834916, user_tz: -60, elapsed: 253, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 472}
+# Report - Figure 7
+sns.scatterplot(data=df_EDA, x='review_scores_rating', y='log_price', alpha=0.4)
+plt.title("Log price vs overall rating")
+plt.xlabel('Overall rating (1–5)'); plt.ylabel('log(price in CHF)')
+plt.show()
+```
+
+If we now compare the overall rating score to the log of the price (Figure 7), we can see that the majority of the airbnbs’ ratings lie between 4 and 5, as described above. However, we can see that it is difficult to describe a trend for the log price ranges. We can only see that the higher the rating score, the wider the price range. Within the 4.5 and 5 stars scores, a lot of different prices can be found which could indicate a low chance of finding a correlation between the rating score and the log of the price.
+
+#### Correlation Heatmap
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563821952, user_tz: -60, elapsed: 1651, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Report - Figure 8
+num = ['price', 'price_per_person', 'accommodates', 'bedrooms', 'beds', 'bathrooms', 'hosts_time_as_host_months',
+       'number_of_reviews', 'review_scores_rating', 'review_scores_accuracy', 'review_scores_cleanliness', 'review_scores_checkin', 'review_scores_communication', 'review_scores_location', 'review_scores_value']
+
+corr = df_EDA[num].corr(method='spearman')
+
+# readable names and mask of the upper half (mirror of the lower half)
+labels = {'price': 'Price', 'price_per_person': 'Price per person', 'accommodates': 'Capacity',
+          'bedrooms': 'Bedrooms', 'beds': 'Beds', 'bathrooms': 'Bathrooms',
+          'hosts_time_as_host_months': 'Host experience', 'number_of_reviews': 'Number of reviews',
+          'review_scores_rating': 'Overall rating', 'review_scores_accuracy': 'Accuracy score',
+          'review_scores_cleanliness': 'Cleanliness score', 'review_scores_checkin': 'Check-in score',
+          'review_scores_communication': 'Communication score', 'review_scores_location': 'Location score',
+          'review_scores_value': 'Value score'}
+corr_plot = corr.rename(index=labels, columns=labels)
+mask = np.triu(np.ones_like(corr_plot, dtype=bool), k=1)
+
+plt.figure(figsize=(12, 10))
+sns.heatmap(corr_plot, mask=mask, annot=True, fmt='.2f', cmap='RdBu_r', vmin=-1, vmax=1, square=True,
+            cbar_kws={'label': 'Spearman correlation'})
+plt.title(f"Spearman correlations between numeric variables (n = {len(df_EDA):,})", fontsize=16, fontweight='bold', pad=15)
+plt.xticks(fontsize=11); plt.yticks(fontsize=11)
+plt.tight_layout()
+plt.show()
+
+display(corr['price'].drop('price').sort_values(ascending=False).round(2))
+display(corr['price_per_person'].drop('price_per_person').sort_values(ascending=False).round(2))
+```
+
+We use Spearman correlations, which rely on the ranking of listings and are therefore robust to extreme prices. Figure 8 shows that the size of the accommodation is the characteristic most strongly related to the price: capacity has the highest correlation (0.60), followed by the number of beds (0.44), bedrooms (0.38) and bathrooms (0.21).
+
+By contrast, reputation and host characteristics are only weakly related to the price: the correlations with the review scores range from −0.02 (value score) to 0.17 (location score), and those with the host’s experience (0.10) and the number of reviews (−0.08) are close to zero. A likely explanation is that Airbnb ratings are known to be inflated and concentrated at the top of the scale (Zervas et al., 2021), so they distinguish little between listings.
+
+The price per person behaves differently: it is negatively correlated with capacity (−0.36). Larger accommodations cost more in total but less per guest, possibly reflecting economies of scale for groups and families who share the kitchen, living room and bathrooms.
+
+Figure 8 also reveals strong links between the characteristics themselves. Capacity and the number of beds are highly correlated (0.68), as they measure almost the same thing.
+
+We therefore keep only capacity in the regression (RQ1) and prediction models (RQ3). The review scores are also strongly correlated with each other (up to 0.75), so they would be largely redundant in the same model.
+
+#### geographical analysis
+
+::: {.panel-tabset}
+
+## Scatter plot
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563846806, user_tz: -60, elapsed: 1120, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 948}
+# Report - Figure 9 (first row only : log price)
+df_geo = df_EDA.copy()
+
+# The landmark is Cornavin train station (arbitrarily chosen)
+lat0, lon0 = 46.2101, 6.1424
+# Calculating the distance as the crow flies between the station and the Airbnb accommodations
+# The calculation was generated entirely by AI (here, 6371 is the Earth's radius)
+df_geo['dist_center_km'] = 6371 * np.sqrt(
+    (np.radians(df_geo['latitude'] - lat0))**2 +
+    (np.radians(df_geo['longitude'] - lon0) * np.cos(np.radians(lat0)))**2)
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price
+fig, ax = plt.subplots(figsize=(8, 5))
+
+sns.regplot(
+    data=df_geo,
+    x='dist_center_km',
+    y='log_price',
+    lowess=True,
+    scatter_kws={'alpha': 0.3, 's': 12},
+    line_kws={'color': 'red'},
+    ax=ax
+)
+
+ax.set_title("Log price vs distance to center (km)")
+ax.set(
+    xlabel='Distance to Cornavin station (km)',
+    ylabel='log(price in CHF)'
+)
+
+plt.tight_layout()
+plt.show()
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price_per_person
+#fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+#sns.regplot(data=df_geo, x='dist_center_km', #y='log_price_per_person', lowess=True,
+            #scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
+#axes[0].set_title("Log price_per_person vs distance to center (km)")
+#axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+
+```
+
+## Box plots
+
+```{python}
+# Box plot by categories of distance from the centre, based on log_price
+df_geo['dist_bin'] = pd.cut(df_geo['dist_center_km'], bins=[0, 1, 2, 3, 5, 10, 100])
+
+plt.figure(figsize=(9, 6))
+
+sns.boxplot(
+    data=df_geo,
+    x='dist_bin',
+    y='log_price',
+    color='lightsteelblue'
+)
+
+plt.title("Log price by distance band (km)")
+plt.xlabel('Distance to Cornavin station (km)')
+plt.ylabel('log(price in CHF)')
+
+plt.tight_layout()
+plt.show()
+
+```
+
+## Map
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {status: ok, timestamp: 1796563888150, user_tz: -60, elapsed: 2148, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+
+# Télécharger les frontières communales et les frontières du lac depuis le SITG
+url = "https://extract.sitg.ge.ch/files/CAD_COMMUNE-geojson.zip"
+url_lake = "https://extract.sitg.ge.ch/files/GEO_LAC-geojson.zip"
+
+response = requests.get(url)
+with open("communes_geneve.zip", "wb") as file:
+    file.write(response.content)
+
+response = requests.get(url_lake)
+with open("lac_leman.zip", "wb") as file:
+    file.write(response.content)
+
+# Décompresser les fichiers
+with zipfile.ZipFile("communes_geneve.zip", "r") as zip_ref:
+    zip_ref.extractall("communes_geneve")
+with zipfile.ZipFile("lac_leman.zip", "r") as zip_ref:
+    zip_ref.extractall("lac_leman")
+
+# Trouver les fichiers GeoJSON
+geojson_files = glob.glob("communes_geneve/**/*.geojson", recursive=True)
+
+lake_files = glob.glob("lac_leman/**/*.geojson", recursive=True)
+
+# Charger le lac
+lake = gpd.read_file(lake_files[0])
+
+# Conversion en latitude et longtiudes
+lake = lake.to_crs(epsg=4326)
+
+# Pour que le lac Léman s'affiche
+lake_leman = lake[lake['NOM'].str.contains('Léman', case=False, na=False)]
+
+# Charger le fichier géographique
+communes = gpd.read_file(geojson_files[0])
+
+# Vérifier les données
+#print(communes.head())
+#print("Système de coordonnées :", communes.crs)
+
+# Convertir les frontières en longitude / latitude
+communes = communes.to_crs(epsg=4326)
+#communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8, zorder=2)
+
+# Map of Airbnbs colour-coded by log_price
+lo, hi = df_geo['log_price'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+
+# Highlight Lake Geneva
+lake_leman.plot(
+    ax=plt.gca(),
+    color='lightblue',
+    edgecolor='steelblue',
+    linewidth=0.8,
+    alpha=0.8,
+    zorder=1
+)
+
+# Ajouter les frontières des communes
+communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8)
+
+# Ajouter les logements Airbnb
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price in CHF)')
+
+# Ajouter la gare Cornavin
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+plt.xlabel("Longitude")
+plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price")
+plt.tight_layout()
+plt.show()
+
+# Map of Airbnbs colour-coded by log_price_per_person
+#lo, hi = df_geo['log_price_per_person'].quantile([0.05, 0.95])
+#plt.figure(figsize=(9, 8))
+
+# Highlight Lake Geneva
+#lake_leman.plot(
+   # ax=plt.gca(),
+    #color='lightblue',
+    #edgecolor='steelblue',
+    #linewidth=0.8,
+    #alpha=0.8,
+    #zorder=1
+#)
+
+# Ajouter les frontières des communes
+#communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8)
+
+# Ajouter les logements Airbnb
+#sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price_per_person'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+#plt.colorbar(sc, label='log(price per person in CHF)')
+
+# Ajouter la gare Cornavin
+#plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+#plt.legend()
+#plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+#plt.xlabel("Longitude")
+#plt.ylabel("Latitude")
+#plt.title("Listings in Geneva, coloured by log price per person")
+#plt.tight_layout()
+#plt.show()
+```
+
+## Descriptive statistics
+```{python}
+# Distance to the center descriptive statistics
+print(df_geo['dist_center_km'].describe().round(2))
+# Relationship between the distance to the centre and log_price and log_price_per_person
+print("Spearman with log_price :", round(df_geo[['dist_center_km', 'log_price']].corr(method='spearman').iloc[0, 1], 2))
+print("Spearman with log_price_per_person :", round(df_geo[['dist_center_km', 'log_price_per_person']].corr(method='spearman').iloc[0, 1], 2))
+
+```
+
+::: 
+
+Since the municipality distinguishes little between listings, we also computed the straight-line distance from each listing to Cornavin station, Geneva’s main railway station, using the listings’ coordinates. Listings are concentrated close to the centre: the median distance is 1.6 km and 75% of listings are less than 3.1 km away. Overall, distance is only weakly related to the price (Spearman correlation of −0.08). The smoothed trend in Figure 9 (left) is flat up to about 2 km, then declines slightly between 2 and 5 km, where prices are roughly 20% lower than in the centre, and flattens again beyond, where listings are too few for the trend to be reliable. The distance bands in Figure 9 (right) show the same pattern: the median price is stable up to 3 km and lower beyond, although the bands further than 5 km contain few listings. We focus on the total price, the variable explained in our regression model; the price per person shows a similar slight decline with distance.
+
+Figure 9 also shows a vertical cluster of listings at about 3.5 km, which probably corresponds to a single building with several listings, such as serviced apartments. The map in Figure 10 confirms that expensive and cheap listings are mixed both in the centre and in the outskirts. The municipality borders also show that most listings are located in the commune of Geneva and in the neighbouring municipalities (Carouge, Lancy, Vernier and Grand-Saconnex).
+
+This weak link can be explained by the specific features of Geneva: the territory is small and well served by public transport, so most listings are within easy reach of the centre, the lake and the international organisations. However, a weak simple correlation does not necessarily mean that location does not matter: if listings further from the centre are also larger, their size could offset a lower price for location. The regression in the Analysis section confirms this: once size and room type are taken into account, distance has a significant negative effect (Table 7). Finally, the coordinates published by Inside Airbnb are slightly shifted to protect hosts’ privacy, which adds some noise to the distance.
+
+::: {.panel-tabset}
+
+```{python}
+#| executionInfo: {status: ok, timestamp: 1796563845038, user_tz: -60, elapsed: 364, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
+#| colab: {base_uri: https://localhost:8080/, height: 620}
+#report - Figure 5
+df_EDA_top = df_EDA.copy()
+
+nairbnb = df_EDA_top['neighbourhood_cleansed'].value_counts()
+df_EDA_top = df_EDA_top[df_EDA_top['neighbourhood_cleansed'].isin(nairbnb[nairbnb >= 15].index)]
+
+print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_person'].agg(['count', 'median']).sort_values('median', ascending=False).round(1))
+
+# number of listings under each municipality name
+df_EDA_top['commune_label'] = (df_EDA_top['neighbourhood_cleansed'].astype(str) + ' (n=' +
+                               df_EDA_top['neighbourhood_cleansed'].astype(str).map(nairbnb).astype(str) + ')')
+
+ordre2 = df_EDA_top.groupby('commune_label')['log_price_per_person'].median().sort_values().index
+plt.figure(figsize=(12, 5))
+sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
+plt.xticks(rotation=30, ha='right')
+plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
+plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+
+
+
+
 
 ## Correlation Heatmap
 
@@ -282,6 +630,13 @@ Every plot in your report should have:
 #| label: fig-correlation-matrix
 #| fig-cap: "Correlation matrix showing relationships between numeric variables"
 # Code visibility controlled by format settings in report.qmd
+
+# Create dummy data for demonstration
+np.random.seed(42)
+dummy_performance = pd.DataFrame({
+    "instructor": np.random.choice(["Ilia", "Jane", "John"], size=200),
+    "performance": np.random.normal(0.90, 0.05, size=200).clip(0, 1)
+})
 
 # Create dummy dataset with multiple numeric variables
 np.random.seed(42)
@@ -346,35 +701,66 @@ plt.show()
 ```
 
 :::
+## EDA - Reviews
+The first step in the textual analysis was to check the languages of the reviews. Most of them are written in English or French (36,222 of the 43,130 reviews), but about forty other languages appear (Table 5). Keeping only English and French would have meant losing about 16 % of the reviews. We therefore kept all languages and, with the help of AI (Claude), chose multilingual models, which split the reviews into sentences and analyse each sentence in its own language.
+
+```{python}
+# Data preparation
+#| executionInfo: {status: ok, timestamp: 1796137012727, user_tz: -60, elapsed: 762, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+# Merging the 'reviews' and 'listing' datasets
+df_reviews_cleaned = df_reviews_cleaned.rename(columns={'listing_id': 'id'})
+
+df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='left')
+#display(df_reviews_merged.head())
+#display(df_reviews_merged.tail())
+#display(df_reviews_merged.shape)
+
+# Report - Table 5
+# Language detection, using the langdetect library
+def detect_language(text):
+    try:
+        return detect(text)
+    except:
+        return 'unknown'
+
+df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
+
+print(df_reviews_merged['language'].value_counts())
+
+```
+
+We were able to extract the categories which are the most frequently discussed in terms of number of sentences and of share of words in the reviews.
+
+The categories were arbitrarily selected (you can see them in the code on _Figure X_). We based our choice on pre-existing variables and elements (such as the noise or the value for money) that could be perceived as important for the clients. The text embeddings were made to include several expressions and situations that might be encountered. 
+This approach has several limits. First, the categories were chosen by us, so another choice could lead to different results; we also added a “general” theme for comments on the stay as a whole. Second, some categories overlap: for instance, “value for money” may also depend on the location, and each sentence is assigned to only one theme. Finally, the multilingual models may be less precise for some languages than for English. The quality of this classification is checked by hand in the analysis of the second research question.
+
 
 ## Key Findings
 
-**Remember: Interpretation is more important than the plots themselves!** Each finding below not only states *what* we observe but also *why* it matters and *what* it means for our analysis.
-
-Summarize the main insights from your exploratory analysis. **Always reference your figures when discussing findings and provide thorough interpretation!**
-
-1. **Distribution patterns**: The performance scores shown in @fig-performance-dist follow an approximately normal distribution with a mean of `{python} f'{dummy_performance["performance"].mean():.2f}'` and standard deviation of `{python} f'{dummy_performance["performance"].std():.2f}'`. 
+1. **Prices are strongly right-skewed**: the nightly price has a median of 148 CHF, a mean of 213 CHF and a maximum of 15,977 CHF (skewness of 24.0), as shown in Figures 1 and 2 and Table 3. On the log scale, the distribution becomes approximately bell-shaped.
    
-   **Interpretation**: This normal distribution suggests that most students perform around the average, with fewer students at the extremes (very high or very low scores). The relatively small standard deviation indicates consistent performance across the group. This pattern is typical in educational settings and suggests that the assessment was well-calibrated meaning not too easy (which would cause ceiling effects) nor too difficult (which would cause floor effects). The normality assumption also validates the use of parametric statistical tests for subsequent analyses.
+   **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see Data section), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (Tables 7 and 11). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
 
-2. **Outliers and data quality**: The box plot (@fig-performance-box) reveals minimal outliers, with only a few observations falling below the lower whisker.
+2. **Size is the main driver of price**:  Capacity is the characteristic most strongly correlated with the price (0.60, Figure 8), and the price generally rises with the number of guests, bedrooms and bathrooms (Figure 3).
    
-   **Interpretation**: The scarcity of outliers suggests good data quality and consistent measurement. The few low-performing outliers warrant further investigation - they could represent students who faced unusual circumstances or measurement errors. However, their small number means they are unlikely to significantly impact our overall conclusions. This finding gives us confidence in proceeding with the full dataset without extensive outlier removal.
+   **Interpretation**: guests mainly pay for space and size was also found to be a significant price driver in other European cities (Gyódi & Nawaro, 2021). However, larger listings are cheaper per guest (correlation of −0.36 between capacity and price per person), possibly reflecting economies of scale for groups and families.
 
-3. **Group differences**: @fig-performance-by-instructor demonstrates noticeable variation in performance across different instructors, with some instructors showing higher median scores than others. The ANOVA test (@tbl-anova-test) confirms these differences are `{python} 'statistically significant (p < 0.05)' if p_value < 0.05 else 'not statistically significant (p ≥ 0.05)'`.
+3. **The type of accommodation has its own effect**: Entire homes cost about 68% more than private rooms, and still 44% more at comparable capacity (Figure 4, Table 4).
    
-   **Interpretation**: `{python} 'The significant differences across instructors raise important questions about teaching effectiveness, grading consistency, or student assignment to sections. This finding suggests that "instructor" should be included as a control variable in any regression models predicting performance.' if p_value < 0.05 else 'The lack of significant differences suggests that instructor assignment does not substantially impact performance, or that grading standards are well-harmonized across sections.'` It also indicates that comparing students across different sections requires careful consideration. From a policy perspective, this might warrant investigating whether certain teaching methods are more effective or whether grading standards need to be harmonized across sections.
+   **Interpretation**: this premium may reflect the value of privacy. Since part of the gap is due to size, room type and size must be analysed together, which the regression model allows (see Analysis).
 
-4. **Relationships**: The correlation matrix (@fig-correlation-matrix) reveals several interesting patterns:
+4. **Location seems to matter little at first sight**: Median prices per guest vary only modestly between municipalities (Figure 5), and the correlation between price and distance to the centre is weak (−0.08), with prices only slightly lower beyond about 3 km (Figures 9 and 10).
    - Strong positive correlation (r = `{python} f'{corr_matrix.loc["Experience", "Salary"]:.2f}'`) between Experience and Salary
    - Moderate positive correlation (r = `{python} f'{corr_matrix.loc["Experience", "Performance"]:.2f}'`) between Experience and Performance
    - Weak correlation (r = `{python} f'{corr_matrix.loc["Age", "Performance"]:.2f}'`) between Age and Performance
    
-   **Interpretation**: The Experience-Salary correlation aligns with economic theory that experience is rewarded in labor markets. The Experience-Performance correlation suggests that experience contributes to better performance, though other factors clearly matter as well. Interestingly, Age shows minimal correlation with Performance, suggesting that chronological age alone doesn't predict success - what matters is relevant experience. These patterns will guide our variable selection for predictive modeling, favoring Experience over Age as a key predictor.
+   **Interpretation**: Geneva is a small, well-connected territory, which may reduce the value of a central location. However, a simple correlation does not take the other characteristics of the listings into account, so this result should be interpreted with caution.
 
-5. **Experience-Performance relationship**: @fig-scatter-experience-performance clearly shows a positive linear relationship, with more experienced individuals tending to have higher performance scores. The correlation coefficient is `{python} f'{corr:.2f}'`.
+5. **Reputation and host characteristics are weakly related to price**: review scores and host experience show weak correlations with the price (Figure 8), and listings managed by superhosts are only about 12% more expensive, with widely overlapping distributions.
+
    
-   **Interpretation**: The linear relationship visible in the scatter plot confirms that experience has a consistent, positive effect on performance. However, the substantial scatter around the regression line indicates that experience alone doesn't determine performance - individual differences and other factors play important roles. This suggests that while experience is valuable, organizations shouldn't rely solely on it when making hiring or promotion decisions.
+   **Interpretation**: because ratings are inflated and concentrated near the top of the scale (Zervas et al., 2021), they distinguish little between listings. This motivates our second research question, which looks at the content of reviews rather than at the scores.
 
 ::: {.callout-warning}
 ## Common Mistakes in Interpretation

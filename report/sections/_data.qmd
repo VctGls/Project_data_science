@@ -102,6 +102,7 @@ from sentence_transformers import SentenceTransformer
 
 import json
 import geopandas as gpd
+import requests
 import zipfile
 import glob
 
