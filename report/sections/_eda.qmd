@@ -592,115 +592,6 @@ Figure 9 also shows a vertical cluster of listings at about 3.5 km, which probab
 
 This weak link can be explained by the specific features of Geneva: the territory is small and well served by public transport, so most listings are within easy reach of the centre, the lake and the international organisations. However, a weak simple correlation does not necessarily mean that location does not matter: if listings further from the centre are also larger, their size could offset a lower price for location. The regression in the Analysis section confirms this: once size and room type are taken into account, distance has a significant negative effect (Table 7). Finally, the coordinates published by Inside Airbnb are slightly shifted to protect hosts’ privacy, which adds some noise to the distance.
 
-::: {.panel-tabset}
-
-```{python}
-#| executionInfo: {status: ok, timestamp: 1796563845038, user_tz: -60, elapsed: 364, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 620}
-#report - Figure 5
-df_EDA_top = df_EDA.copy()
-
-nairbnb = df_EDA_top['neighbourhood_cleansed'].value_counts()
-df_EDA_top = df_EDA_top[df_EDA_top['neighbourhood_cleansed'].isin(nairbnb[nairbnb >= 15].index)]
-
-print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_person'].agg(['count', 'median']).sort_values('median', ascending=False).round(1))
-
-# number of listings under each municipality name
-df_EDA_top['commune_label'] = (df_EDA_top['neighbourhood_cleansed'].astype(str) + ' (n=' +
-                               df_EDA_top['neighbourhood_cleansed'].astype(str).map(nairbnb).astype(str) + ')')
-
-ordre2 = df_EDA_top.groupby('commune_label')['log_price_per_person'].median().sort_values().index
-plt.figure(figsize=(12, 5))
-sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
-plt.xticks(rotation=30, ha='right')
-plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
-plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
-plt.tight_layout()
-plt.show()
-```
-
-
-
-
-
-
-## Correlation Heatmap
-
-```{python}
-#| label: fig-correlation-matrix
-#| fig-cap: "Correlation matrix showing relationships between numeric variables"
-# Code visibility controlled by format settings in report.qmd
-
-# Create dummy data for demonstration
-np.random.seed(42)
-dummy_performance = pd.DataFrame({
-    "instructor": np.random.choice(["Ilia", "Jane", "John"], size=200),
-    "performance": np.random.normal(0.90, 0.05, size=200).clip(0, 1)
-})
-
-# Create dummy dataset with multiple numeric variables
-np.random.seed(42)
-n = 200
-dummy_data = pd.DataFrame({
-    'Age': np.random.randint(20, 60, n),
-    'Experience': np.random.randint(0, 30, n),
-    'Performance': np.random.normal(0.85, 0.1, n).clip(0, 1),
-    'Salary': np.random.normal(60000, 20000, n)
-})
-
-# Add some correlations
-dummy_data['Salary'] = 40000 + dummy_data['Experience'] * 1000 + np.random.normal(0, 5000, n)
-dummy_data['Performance'] = 0.6 + dummy_data['Experience'] * 0.01 + np.random.normal(0, 0.1, n)
-dummy_data['Performance'] = dummy_data['Performance'].clip(0, 1)
-
-# Calculate correlation matrix
-corr_matrix = dummy_data.corr()
-
-# Create heatmap
-fig, ax = plt.subplots(figsize=(7, 6))
-sns.heatmap(corr_matrix, annot=True, cmap='coolwarm', center=0,
-            square=True, linewidths=1, cbar_kws={"shrink": 0.8},
-            fmt='.3f', ax=ax, vmin=-1, vmax=1)
-
-ax.set_title("Correlation Matrix of Numeric Variables", 
-             fontsize=14, fontweight='bold', pad=15)
-
-plt.tight_layout()
-plt.show()
-```
-
-## Scatter Plot
-
-```{python}
-#| label: fig-scatter-experience-performance
-#| fig-cap: "Scatter plot showing positive relationship between experience and performance"
-# Code visibility controlled by format settings in report.qmd
-
-fig, ax = plt.subplots(figsize=(8, 5))
-
-# Scatter plot with regression line
-sns.regplot(data=dummy_data, x='Experience', y='Performance',
-            ax=ax, scatter_kws={'alpha': 0.5, 's': 50, 'edgecolor': 'black'},
-            line_kws={'color': 'red', 'linewidth': 2})
-
-ax.set_title("Experience vs Performance", 
-             fontsize=14, fontweight='bold', pad=15)
-ax.set_xlabel("Years of Experience", fontsize=12)
-ax.set_ylabel("Performance Score", fontsize=12)
-ax.grid(True, alpha=0.3, linestyle='--')
-
-# Add correlation coefficient
-corr = dummy_data['Experience'].corr(dummy_data['Performance'])
-ax.text(0.05, 0.95, f'Correlation: {corr:.3f}', 
-        transform=ax.transAxes, fontsize=11,
-        verticalalignment='top',
-        bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
-
-plt.tight_layout()
-plt.show()
-```
-
-:::
 ## EDA - Reviews
 The first step in the textual analysis was to check the languages of the reviews. Most of them are written in English or French (36,222 of the 43,130 reviews), but about forty other languages appear (Table 5). Keeping only English and French would have meant losing about 16 % of the reviews. We therefore kept all languages and, with the help of AI (Claude), chose multilingual models, which split the reviews into sentences and analyse each sentence in its own language.
 
@@ -751,9 +642,9 @@ This approach has several limits. First, the categories were chosen by us, so an
    **Interpretation**: this premium may reflect the value of privacy. Since part of the gap is due to size, room type and size must be analysed together, which the regression model allows (see Analysis).
 
 4. **Location seems to matter little at first sight**: Median prices per guest vary only modestly between municipalities (Figure 5), and the correlation between price and distance to the centre is weak (−0.08), with prices only slightly lower beyond about 3 km (Figures 9 and 10).
-   - Strong positive correlation (r = `{python} f'{corr_matrix.loc["Experience", "Salary"]:.2f}'`) between Experience and Salary
-   - Moderate positive correlation (r = `{python} f'{corr_matrix.loc["Experience", "Performance"]:.2f}'`) between Experience and Performance
-   - Weak correlation (r = `{python} f'{corr_matrix.loc["Age", "Performance"]:.2f}'`) between Age and Performance
+   - Strong positive correlation between Experience and Salary
+   - Moderate positive correlation  between Experience and Performance
+   - Weak correlation between Age and Performance
    
    **Interpretation**: Geneva is a small, well-connected territory, which may reduce the value of a central location. However, a simple correlation does not take the other characteristics of the listings into account, so this result should be interpreted with caution.
 
