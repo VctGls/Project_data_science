@@ -114,6 +114,8 @@ data_path = project_root / "data" / "raw"
 
 ### Listings Dataset
 
+::: {.panel-tabset}
+## First five rows
 ```{python}
 #| executionInfo: {status: ok, timestamp: 1796563756174, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 #| label: load-listings 
@@ -129,7 +131,10 @@ display(Markdown(
     f"- **Number of observations:** {df_listing.shape[0]:,}\n"
     f"- **Number of variables:** {df_listing.shape[1]}"
 ))
+```
 
+## Summary of variables
+```{python}
 # Summary of variables
 data_info = pd.DataFrame({
     "Variable": df_listing.columns,
@@ -143,7 +148,7 @@ display(data_info.style.hide(axis="index").format({
     "Missing values (%)": "{:.2f}%"
 }))
 ```
-
+:::
 
 ### Reviews Dataset
 
