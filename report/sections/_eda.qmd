@@ -388,7 +388,7 @@ Figure 8 also reveals strong links between the characteristics themselves. Capac
 
 We therefore keep only capacity in the regression (RQ1) and prediction models (RQ3). The review scores are also strongly correlated with each other (up to 0.75), so they would be largely redundant in the same model.
 
-#### geographical analysis
+#### Geographical Analysis
 
 ::: {.panel-tabset}
 
