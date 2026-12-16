@@ -1,0 +1,1909 @@
+---
+title: Data cleaning - listing
+jupyter: python3
+---
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 117600, status: ok, timestamp: 1796750295770, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+import os
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy.stats import mannwhitneyu, kruskal
+import statsmodels.formula.api as smf
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+import spacy
+!pip install langdetect
+from langdetect import detect
+from sklearn.feature_extraction.text import TfidfVectorizer
+!pip install sentence-transformers
+from sentence_transformers import SentenceTransformer
+from sklearn.metrics.pairwise import cosine_similarity
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 35729, status: ok, timestamp: 1796750331490, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+from google.colab import drive
+drive.mount('/content/drive')
+```
+
+
+
+```{python}
+#| executionInfo: {elapsed: 3524, status: ok, timestamp: 1796750335016, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+os.chdir("/content/drive/MyDrive/Projet datascience")
+
+df_listing = pd.read_csv("Données/listings.csv")
+```
+
+##Initial observations on the data
+
+Note: we made the hypothesis that airbnbs owners and clients registered the right information (no mistakes when they set the price, the list of amenities or the neighbourhood)
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 568}
+#| executionInfo: {elapsed: 101, status: ok, timestamp: 1796552213194, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+df_listing.head()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 700}
+#| executionInfo: {elapsed: 100, status: ok, timestamp: 1796552214964, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Existing columns
+display(df_listing.columns)
+display(df_listing.shape)
+print ('unique IDs, i.e. the number of Airbnbs')
+display(df_listing['id'].nunique())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 523}
+#| executionInfo: {elapsed: 77, status: ok, timestamp: 1796546051037, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Number of check-ins per month (note that prices are fixed for these dates)
+df_listing.groupby(pd.to_datetime(df_listing['price_quote_checkin_date']).dt.to_period('M')).size().sort_index()
+```
+
+##Selecting the variables to be analysed
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 722}
+#| executionInfo: {elapsed: 225, status: ok, timestamp: 1796750357639, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# The data frame df_lsiting_essentials is the df with only the needed columns
+df_listing_essentials =df_listing[['id',
+                   'hosts_time_as_host_years',
+                   'hosts_time_as_host_months',
+                   'host_is_superhost',
+                   'neighbourhood_cleansed',
+                   'latitude',
+                   'longitude',
+                   'room_type',
+                   'accommodates',
+                   'bathrooms',
+                   'bedrooms',
+                   'beds',
+                   'amenities',
+                   'price',
+                   'price_quote_checkin_date',
+                   'price_quote_checkout_date',
+                   'number_of_reviews',
+                   'review_scores_rating',
+                   'review_scores_accuracy',
+                   'review_scores_cleanliness',
+                   'review_scores_checkin',
+                   'review_scores_communication',
+                   'review_scores_location',
+                   'review_scores_value']]
+display (df_listing_essentials.info())
+```
+
+##Data cleaning
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 184}
+#| executionInfo: {elapsed: 73, status: ok, timestamp: 1796750363634, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+df_listing_essentials[["hosts_time_as_host_years", "hosts_time_as_host_months"]].isna().sum()
+```
+
+```{python}
+#| executionInfo: {elapsed: 3, status: ok, timestamp: 1796750365268, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Merging the host_time variables
+df_listing_essentials = df_listing_essentials.copy()
+df_listing_essentials["hosts_time_as_host_months"] += df_listing_essentials["hosts_time_as_host_years"] * 12
+df_listing_essentials.drop(columns=["hosts_time_as_host_years"], inplace=True)
+```
+
+For the price, we want to clean the column so numerical and NaN values remain
+
+```{python}
+#| executionInfo: {elapsed: 3, status: ok, timestamp: 1796750366833, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Cleaning up the 'price' column: removing the $ sign and spaces
+df_listing_essentials['price'] = df_listing_essentials['price'].astype(str).str.replace('$', '', regex=False).str.replace(' ', '', regex=False).str.replace(',', '', regex=False)
+
+# Conversion to float (non-numeric values will be converted to NaN)
+df_listing_essentials['price'] = pd.to_numeric(df_listing_essentials['price'], errors='coerce')
+```
+
+We noticed as we were working on the EDA that we would need to create a variable price per person, as it will make the comparison easier
+
+```{python}
+#| executionInfo: {elapsed: 4, status: ok, timestamp: 1796750369839, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# New column for the price per person per night
+position = df_listing_essentials.columns.get_loc("price") + 1
+df_listing_essentials.insert(position, "price_per_person", (df_listing_essentials["price"] / df_listing_essentials["accommodates"]).round(2))
+```
+
+```{python}
+#| executionInfo: {elapsed: 4, status: ok, timestamp: 1796750371505, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# New columns for the log of the price and the price per person per night
+df_listing_essentials.insert(position, "log_price", (np.log(df_listing_essentials['price']).round(4)))
+
+position2 = df_listing_essentials.columns.get_loc("price_per_person") + 1
+df_listing_essentials.insert(position2, "log_price_per_person", (np.log(df_listing_essentials['price_per_person']).round(4)))
+```
+
+```{python}
+#| executionInfo: {elapsed: 3, status: ok, timestamp: 1796750372583, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Converting the variable 'host_is_superhost' to boolean
+df_listing_essentials['host_is_superhost'] = df_listing_essentials['host_is_superhost'].map({'t': True, 'f': False})
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 13, status: ok, timestamp: 1796750373649, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Converting the variable 'neigbourhood_cleansed' to category
+df_listing_essentials['neighbourhood_cleansed'] = df_listing_essentials['neighbourhood_cleansed'].astype('category')
+# List of municipalities
+ncat = df_listing_essentials['neighbourhood_cleansed'].cat.categories
+print(ncat)
+```
+
+```{python}
+#| executionInfo: {elapsed: 4, status: ok, timestamp: 1796750375559, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Converting date variables to datetime
+df_listing_essentials['price_quote_checkin_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkin_date'])
+df_listing_essentials['price_quote_checkout_date'] = pd.to_datetime(df_listing_essentials['price_quote_checkout_date'])
+```
+
+```{python}
+#| executionInfo: {elapsed: 3, status: ok, timestamp: 1796750376416, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# We will need the duration of the stay in the EDA as a new variable
+position3 = df_listing_essentials.columns.get_loc("price_quote_checkout_date") + 1
+
+df_listing_essentials.insert(position3, "quote_nights", (df_listing_essentials['price_quote_checkout_date'] - df_listing_essentials['price_quote_checkin_date']).dt.days)
+df_listing_essentials.insert(position3, "stay_type", (pd.cut(df_listing_essentials['quote_nights'], bins=[0, 3, 6, 27, 10000], labels=['1-3 nights', '4-6 nights', '7-27 nights', '28+ nights'])))
+```
+
+```{python}
+# Amenities à discuter
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 9, status: ok, timestamp: 1796750378420, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Converting the variable 'room_type' to category
+df_listing_essentials['room_type'] = df_listing_essentials['room_type'].astype('category')
+# List of room types
+rcat = df_listing_essentials['room_type'].cat.categories
+print(rcat)
+```
+
+Selection of the relevant observations (the ones from March to April)
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 12, status: ok, timestamp: 1796750380077, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Filtering to retain only April 2026 and non-zero prices
+df_listing_essentials_a26 = df_listing_essentials.copy()
+condition_date = (df_listing_essentials_a26['price_quote_checkout_date'].dt.year == 2026) & (df_listing_essentials_a26['price_quote_checkout_date'].dt.month <= 4)
+condition_prix = df_listing_essentials_a26['price'].notna() & (df_listing_essentials_a26['price'] > 0)
+
+df_listing_cleaned = df_listing_essentials_a26[condition_date & condition_prix].copy()
+
+# Number of observations
+print(f"Number of obervations in df_listing_cleaned : {len(df_listing_cleaned)}")
+
+# Displaying observations and variables
+# Report - Table 1
+pd.set_option("display.max_columns", None)
+display(df_listing_cleaned.head())
+display (df_listing_cleaned.info())
+```
+
+# **EDA**
+
+## EDA - Focus on price
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 1099, status: ok, timestamp: 1796546073303, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+df_EDA = df_listing_cleaned.copy()
+display(df_EDA['price'].describe(percentiles=[.01, .05, .25, .5, .75, .95, .99]).round(1))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+sns.histplot(df_EDA['price'], bins=50, ax=axes[0])
+axes[0].set_title("Nightly price")
+sns.histplot(df_EDA['log_price'], bins=50, ax=axes[1])
+axes[1].set_title("Log of nightly price")
+plt.tight_layout()
+axes[0].set(xlabel='Price per night (CHF)', ylabel='Number of listings')
+axes[1].set(xlabel='log(price in CHF)', ylabel='Number of listings')
+plt.show()
+
+display(df_EDA.sort_values('price', ascending=False)[['id', 'price', 'room_type', 'accommodates', 'bedrooms']].head(10))
+```
+
+**Observations.** Le prix médian est de 148 par nuit, et la moitié des logements coûtent entre 110 et 211. La moyenne (218) est bien plus élevée que la médiane à cause de quelques logements extrêmement chers : 99 % des logements coûtent moins de 1 045, mais le maximum atteint 15 977. L'histogramme des prix bruts est écrasé vers la gauche, alors que celui du logarithme du prix ressemble à une courbe en cloche.
+
+Parmi les logements les plus chers, certains prix sont très éloignés du reste du marché : 15 977 par nuit pour 8 personnes, ou 5 726 par nuit pour un appartement de 2 personnes avec une chambre. D'autres, entre 2 000 et 4 000 pour 4 à 11 personnes, peuvent être de vrais logements de luxe. Une vérification sur Airbnb (voir ci-dessous) montre que ces cas extrêmes ne sont pas tous de même nature.
+
+**Recommandations (à discuter en groupe).**
+- Utiliser le logarithme du prix plutôt que le prix brut dans les analyses et les modèles.
+- Décider du traitement des prix extrêmes. Trois options : (1) retirer les logements au-dessus du 99e percentile (environ 1 % des données), (2) retirer uniquement les prix manifestement faux après vérification sur Airbnb, (3) tout garder et s'appuyer sur le logarithme, qui atténue leur effet.
+
+
+**Vérification des 2 airbnb avec valeurs extrêmes:**
+Pour neutraliser l'effet de la saison, nous avons aussi relevé les prix pour avril 2027.
+- Annonce 1381163070094633038 : 126 030 Fr. pour 7 nuits (30 mars – 6 avril 2027), soit environ 18 000 Fr. par nuit, identique au prix de novembre et proche des 15 977 des données. Ce prix est donc réel et stable dans le temps.
+- Annonce 1261609882215237244 : 953 Fr. pour 7 nuits (18–25 avril 2027), soit environ 136 Fr. par nuit, contre 5 726 dans les données. Les dates du 1er au 17 avril 2027 sont indisponibles. Le prix relevé dans les données ne correspond donc pas au prix habituel du logement, même à la même saison : il s'agit probablement d'une erreur ou d'un prix exceptionnel fixé sur une période bloquée.
+
+Limite : les prix affichés un an à l'avance peuvent encore être ajustés par les hôtes.
+
+**Conclusion pour le groupe.** Les prix extrêmes ne sont pas tous de même nature : certains sont des prix réels mais exceptionnels, d'autres ne correspondent pas au prix habituel du logement. Dans les deux cas, ces valeurs sont peu représentatives du marché genevois, ce qui plaide pour les traiter à part (par exemple en retirant les logements au-dessus du 99e percentile). Cette vérification confirme aussi que les prix sont exprimés en francs suisses.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 1316, status: ok, timestamp: 1796546078499, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+display(df_EDA['price_per_person'].describe(percentiles=[.01, .05, .25, .5, .75, .95, .99]).round(1))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+sns.histplot(df_EDA['price_per_person'], bins=50, ax=axes[0])
+axes[0].set_title("Nightly price per person")
+sns.histplot(df_EDA['log_price_per_person'], bins=50, ax=axes[1])
+axes[1].set_title("Log of nightly price per person")
+plt.tight_layout()
+axes[0].set(xlabel='Price per person (CHF)', ylabel='Number of listings')
+axes[1].set(xlabel='log(price per person in CHF)', ylabel='Number of listings')
+plt.show()
+
+display(df_EDA.sort_values('price_per_person', ascending=False)[['id', 'price_per_person', 'room_type', 'accommodates', 'bedrooms']].head(10))
+```
+
+Observations à faire pour graphique ci-dessus
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 457}
+#| executionInfo: {elapsed: 2815, status: ok, timestamp: 1796546085160, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - Figure 1 (regroupe les 2 graphes précédents)
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+
+sns.histplot(df_EDA['price'], bins=60, ax=axes[0])
+axes[0].set(title='Nightly price', xlabel='Price per night (CHF)', ylabel='Number of listings')
+
+sns.histplot(df_EDA['log_price'], bins=40, ax=axes[1])
+med = df_EDA['log_price'].median()
+axes[1].axvline(med, color='red', linestyle='--', label=f"Median ({np.exp(med):.0f} CHF)")
+axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)', ylabel='Number of listings')
+axes[1].legend()
+
+sns.histplot(df_EDA['log_price_per_person'], bins=40, ax=axes[2])
+med_pp = df_EDA['log_price_per_person'].median()
+axes[2].axvline(med_pp, color='red', linestyle='--', label=f"Median ({np.exp(med_pp):.0f} CHF)")
+axes[2].set(title='Log of price per person', xlabel='log(price per person in CHF)', ylabel='Number of listings')
+axes[2].legend()
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 269}
+#| executionInfo: {elapsed: 257, status: ok, timestamp: 1796546087637, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Table 3
+vars_t1 = {'price': 'Nightly price (CHF)',
+           'price_per_person': 'Price per person (CHF)',
+           'accommodates': 'Capacity (guests)',
+           'bedrooms': 'Bedrooms',
+           'bathrooms': 'Bathrooms',
+           'review_scores_rating': 'Overall rating (1-5)'}
+
+t1 = df_EDA[list(vars_t1)].describe().T
+t1['Skew.'] = df_EDA[list(vars_t1)].skew()
+t1['Kurt.'] = df_EDA[list(vars_t1)].kurt()
+t1 = t1.rename(index=vars_t1, columns={'count': 'N', 'mean': 'Mean', 'std': 'Std', 'min': 'Min',
+                                       '50%': 'Median', 'max': 'Max'})
+t1 = t1[['N', 'Mean', 'Std', 'Min', '25%', 'Median', '75%', 'Max', 'Skew.', 'Kurt.']]
+t1.index.name = 'Variable'
+
+display(t1.style.format('{:,.2f}').format('{:,.0f}', subset=['N']))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 357}
+#| executionInfo: {elapsed: 429, status: ok, timestamp: 1796546089740, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 2
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
+sns.boxplot(x=df_EDA['price'], ax=axes[0], color='lightsteelblue')
+axes[0].set(title='Nightly price', xlabel='Price per night (CHF)')
+sns.boxplot(x=df_EDA['log_price'], ax=axes[1], color='lightsteelblue')
+axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 502, status: ok, timestamp: 1796546093000, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 8
+num = ['price', 'price_per_person', 'accommodates', 'bedrooms', 'beds', 'bathrooms', 'hosts_time_as_host_months',
+       'number_of_reviews', 'review_scores_rating', 'review_scores_accuracy', 'review_scores_cleanliness', 'review_scores_checkin', 'review_scores_communication', 'review_scores_location', 'review_scores_value']
+
+corr = df_EDA[num].corr(method='spearman')
+
+# readable names and mask of the upper half (mirror of the lower half)
+labels = {'price': 'Price', 'price_per_person': 'Price per person', 'accommodates': 'Capacity',
+          'bedrooms': 'Bedrooms', 'beds': 'Beds', 'bathrooms': 'Bathrooms',
+          'hosts_time_as_host_months': 'Host experience', 'number_of_reviews': 'Number of reviews',
+          'review_scores_rating': 'Overall rating', 'review_scores_accuracy': 'Accuracy score',
+          'review_scores_cleanliness': 'Cleanliness score', 'review_scores_checkin': 'Check-in score',
+          'review_scores_communication': 'Communication score', 'review_scores_location': 'Location score',
+          'review_scores_value': 'Value score'}
+corr_plot = corr.rename(index=labels, columns=labels)
+mask = np.triu(np.ones_like(corr_plot, dtype=bool), k=1)
+
+plt.figure(figsize=(12, 10))
+sns.heatmap(corr_plot, mask=mask, annot=True, fmt='.2f', cmap='RdBu_r', vmin=-1, vmax=1, square=True,
+            cbar_kws={'label': 'Spearman correlation'})
+plt.title(f"Spearman correlations between numeric variables (n = {len(df_EDA):,})", fontsize=16, fontweight='bold', pad=15)
+plt.xticks(fontsize=11); plt.yticks(fontsize=11)
+plt.tight_layout()
+plt.show()
+
+display(corr['price'].drop('price').sort_values(ascending=False).round(2))
+display(corr['price_per_person'].drop('price_per_person').sort_values(ascending=False).round(2))
+```
+
+**Observations : liens avec le prix.** La taille du logement est le principal facteur lié au prix : la capacité (accommodates) a la corrélation la plus forte avec le logarithme du prix (0,62), suivie du nombre de lits (0,45) et de chambres (0,37). Les salles de bain ont un lien plus faible (0,19). Les notes des avis n'ont presque aucun lien avec le prix (entre 0,09 et 0,14). L'ancienneté de l'hôte n'a pas d'effet (0,08). Le nombre d'avis est légèrement négatif (-0,11) : les logements moins chers semblent réservés plus souvent.
+
+**Observations : liens entre caractéristiques.** La capacité et le nombre de lits sont fortement corrélés (0,71). Le nombre de chambres et de salles de bain n'est que moyennement lié à la capacité (0,26 à 0,51). Les notes des avis sont fortement corrélées entre elles (jusqu'à 0,74 entre la note globale et la note qualité-prix).
+
+**Recommandations (à discuter en groupe).**
+- Ne pas mettre à la fois la capacité et le nombre de lits dans le modèle, car elles mesurent presque la même chose. Garder plutôt la capacité, plus liée au prix.
+- Conserver le nombre de chambres et de salles de bain, qui apportent une information différente.
+- Ne garder qu'une seule note des avis dans le modèle, par exemple la note de localisation, la plus liée au prix.
+- Remarque : ces corrélations ont été calculées avec les prix extrêmes. La méthode de Spearman y est peu sensible, mais il faudra relancer la cellule si le groupe décide de les retirer.
+
+
+**Petite précision:**
+Le prix apparaît dans la matrice sous la forme log_price (première ligne). Cela ne change rien aux résultats : la corrélation de Spearman compare uniquement le classement des logements du moins cher au plus cher, et ce classement est le même avec le prix ou avec son logarithme.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 407}
+#| executionInfo: {elapsed: 462, status: ok, timestamp: 1796546097147, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 3
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+for ax, var in zip(axes, ['accommodates', 'bedrooms', 'bathrooms']):
+    sns.boxplot(data=df_EDA, x=var, y='log_price', ax=ax, color='lightsteelblue')
+    ax.set_title(f"Log price by {var}")
+    ax.set_ylabel('log(price in CHF)')
+    ax.set_xlabel({'accommodates': 'Capacity (guests)', 'bedrooms': 'Number of bedrooms', 'bathrooms': 'Number of bathrooms'}[var])
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les boxplots montrent un effet d'escalier net : plus un logement accueille de personnes, ou compte de chambres ou de salles de bain, plus son prix est élevé. Au-delà d'environ 8 personnes ou 5 chambres, la tendance devient irrégulière car très peu de logements entrent dans ces catégories.
+
+**Recommandations (à discuter en groupe).**
+- Interpréter avec prudence les résultats pour les très grands logements.
+- Envisager de regrouper les grandes valeurs (par exemple « 8 personnes et plus », « 5 chambres et plus ») pour obtenir des groupes de taille suffisante.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 237}
+#| executionInfo: {elapsed: 27, status: ok, timestamp: 1796546099172, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+ # Report - Table 4
+t2 = (df_EDA.groupby('room_type', observed=True)
+      .agg(Listings=('price', 'count'),
+           median_price=('price', 'median'),
+           median_pp=('price_per_person', 'median'))
+      .sort_values('Listings', ascending=False))
+t2.index = t2.index.astype(str)
+t2.insert(1, 'Share (%)', t2['Listings'] / t2['Listings'].sum() * 100)
+t2 = t2.rename(columns={'median_price': 'Median price (CHF)',
+                        'median_pp': 'Median price per person (CHF)'})
+t2.loc['Total'] = [t2['Listings'].sum(), 100, np.nan, np.nan]
+t2.index.name = 'Room type'
+
+display(t2.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
+                         'Median price (CHF)': '{:.1f}',
+                         'Median price per person (CHF)': '{:.1f}'}, na_rep=''))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 984, status: ok, timestamp: 1796546102124, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 6
+review_cols = [col for col in df_EDA.columns if col.startswith("review_scores_")]
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 13))
+bins = np.arange(1, 5.1, 0.1)
+
+for ax, col in zip(axes.flat, review_cols):
+    ax.hist(df_EDA[col].dropna(), bins=bins, edgecolor="white")
+    ax.set_title(col)
+    ax.set_xlabel("Rating (1–5)")
+    ax.set_ylabel("Number of listings")
+    ax.set_xticks([1, 2, 3, 4, 5])
+    ax.set_xlim(1, 5.05)
+
+[ax.set_title(c.replace('review_scores_rating', 'overall_rating').replace('review_scores_', '').replace('_', ' ').replace('checkin', 'check-in').capitalize()) for ax, c in zip(axes.flat, review_cols)]
+
+for ax in axes.flat[len(review_cols):]:
+    ax.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+print("Descriptive Statistics – Reviews columns")
+display(df_EDA[review_cols].describe().T.round(2))
+```
+
+TEXTE A MODIFIER : on peut voir que les scores sont pour la majorité compris entre 4 et 5 -> des notes autour de 4 ne sont pas si exceptionnelles. A noter que tout les airnbs n'ont pas de review (997/1253)
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 472}
+#| executionInfo: {elapsed: 195, status: ok, timestamp: 1796546105660, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 7
+sns.scatterplot(data=df_EDA, x='review_scores_rating', y='log_price', alpha=0.4)
+plt.title("Log price vs overall rating")
+plt.xlabel('Overall rating (1–5)'); plt.ylabel('log(price in CHF)')
+plt.show()
+```
+
+**Observations.** Le nuage de points ne montre pas de lien clair entre la note globale et le prix : les logements chers comme bon marché ont des notes similaires. La plupart des notes sont concentrées entre 4,5 et 5, ce qui laisse peu de place aux différences entre logements. Les logements sans avis (environ 20 %) n'apparaissent pas sur ce graphique.
+
+Les quelques logements notés en dessous de 4 sont peu nombreux et forment des colonnes sur des valeurs rondes (3,0 ; 4,0) : il s'agit probablement de logements avec très peu d'avis, dont la note est donc peu fiable. Les deux points tout en haut du graphique correspondent aux prix extrêmes repérés plus haut.
+
+**Recommandations (à discuter en groupe).**
+- La note globale semble peu utile pour expliquer le prix. Elle pourra être testée dans le modèle, mais il ne faut pas s'attendre à un effet important.
+- Décider comment traiter les logements sans avis dans le modèle : les retirer, ou ne pas utiliser les notes comme variables.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 814}
+#| executionInfo: {elapsed: 44, status: ok, timestamp: 1796546108086, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+display(df_EDA['quote_nights'].describe(percentiles=[.25, .5, .75, .9, .95]).round(1))
+display(df_EDA['stay_type'].value_counts())
+display(df_EDA.groupby('stay_type', observed=True)['price'].median().round(1))
+```
+
+Notre étude est très peu biaisée par les séjours longue durée, cependant, on dans nos modèles nous ne pourrons pas prendre en compte les réductions liées à des durées de séjour prolongées.
+
+**Durée de séjour simulée.** Le prix relevé par Inside Airbnb correspond à une réservation simulée d'une certaine durée, qui peut être liée à la durée minimale de séjour fixée par l'hôte. Un logement réservé pour 7 nuits affiche ainsi le prix moyen d'une nuit sur un séjour de 7 nuits, ce qui peut inclure une réduction pour long séjour.
+
+**Observations.** La grande majorité des prix portent sur des séjours courts : la durée médiane est de 2 nuits et 95 % des réservations simulées durent 5 nuits ou moins. 834 logements (82 %) ont un séjour de 1 à 3 nuits, 149 de 4 à 6 nuits et 35 de 7 à 27 nuits. Aucun logement de 28 nuits ou plus (location au mois) ne figure dans l'échantillon. Le prix médian est de 144 pour les séjours de 1 à 3 nuits, de 164 pour 4 à 6 nuits et de 111 pour 7 nuits ou plus. Les longs séjours semblent donc moins chers par nuit, mais ce groupe ne compte que 35 logements. Le prix plus élevé des séjours de 4 à 6 nuits pourrait s'expliquer par la taille des logements plutôt que par la durée.
+
+**Recommandations (à discuter en groupe).**
+- Le problème est limité (environ 3 % des logements avec 7 nuits ou plus) et ne remet pas en cause l'analyse.
+- Deux options pour le modèle : ajouter la durée du séjour simulé comme variable de contrôle, ou retirer les 35 logements avec 7 nuits ou plus pour ne garder que des séjours comparables.
+- Mentionner cette limite dans le rapport : le prix par nuit dépend en partie de la durée du séjour.
+
+## EDA - Focus on roomtypes and geography
+
+```{python}
+# Si le groupe décide de retirer les prix extrêmes, décommenter la ligne suivante :
+# df_n = df_n[df_n['price'] <= df_n['price'].quantile(0.99)]
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 29, status: ok, timestamp: 1796546111062, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Number of accommodations in each category and their median price
+print(df_EDA.groupby('room_type').agg(count=('price', 'count'), median_price=('price', 'median'), median_price_per_person=('price_per_person', 'median')).round(1))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 507}
+#| executionInfo: {elapsed: 681, status: ok, timestamp: 1796546113932, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 4
+ordre1 = df_EDA.groupby('room_type', observed=True)['log_price'].median().sort_values().index
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Boxplot 1
+sns.boxplot(data=df_EDA, x='room_type', y='log_price', order=ordre1, color='lightsteelblue', ax=axes[0])
+axes[0].set(title="Log price by room type", xlabel='Room type', ylabel='log(price in CHF)')
+
+# Boxplot 2
+sns.boxplot(data=df_EDA, x='room_type', y='log_price_per_person', order=ordre1, color='lightsteelblue', ax=axes[1])
+axes[1].set(title="Log price per person by room type", xlabel='Room type', ylabel='log(price per person in CHF)')
+
+plt.tight_layout()
+plt.show()
+```
+
+COmmenter les graphiques ci-dessus + voir ce qu'on fait avec les graphiques ci-dessous, notamment les tests statistiques
+
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 30, status: ok, timestamp: 1796546116480, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - Text of Figure 4
+# For similar group sizes (2 to 4 people)
+groupes = [g['log_price'].values for _, g in df_EDA.groupby('room_type', observed=True)]
+print("Kruskal-Wallis :", kruskal(*groupes))
+
+# Comparison of the two main types (the 8 other listings are too few in number)
+main = df_EDA[df_EDA['room_type'].isin(['Entire home/apt', 'Private room'])]
+e = main.loc[main['room_type'] == 'Entire home/apt', 'log_price']
+p = main.loc[main['room_type'] == 'Private room', 'log_price']
+print("Mann-Whitney (entire home/apt vs private room) :", mannwhitneyu(e, p))
+print("Median difference : {:.0%}".format(np.exp(e.median() - p.median()) - 1))
+
+# Same comparison for similar group sizes (2 to 4 people)
+sub2 = main[main['accommodates'].between(2, 4)]
+print(sub2.groupby('room_type', observed=True)['price'].agg(['count', 'median']).round(1))
+e2 = sub2.loc[sub2['room_type'] == 'Entire home/apt', 'log_price']
+p2 = sub2.loc[sub2['room_type'] == 'Private room', 'log_price']
+print("Median difference (2 to 4 people) : {:.0%}".format(np.exp(e2.median() - p2.median()) - 1))
+```
+
+**IMPORTANT CAR**
+
+Les logements entiers coûtent environ 68 % de plus que les chambres privées. Mais les logements entiers sont aussi plus grands : on ne sait donc pas si l’écart vient du type de logement ou simplement de la taille.
+Pour le vérifier, cette cellule compare les deux types à capacité comparable, c’est-à-dire seulement pour les logements de 2 à 4 personnes.
+
+Le choix de 2 à 4 personnes est en partie arbitraire, mais il se justifie :
+c’est la zone où les deux types se chevauchent vraiment. Les chambres privées accueillent rarement plus de 4 personnes, et les logements pour 1 personne sont surtout des chambres privées. Au-delà de 4 personnes, il n’y aurait presque plus de chambres privées à comparer ;
+c’est là que se trouve la majorité des logements (680 + 256 = 936 sur 1 223).
+
+
+Résultat : l’écart passe de 68 % à 44 % (165 CHF contre 114,5 CHF). Une partie de la différence venait donc de la taille, mais le type de logement garde un effet important à taille égale.
+
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 25, status: ok, timestamp: 1796546119247, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+display(df_EDA.groupby('neighbourhood_cleansed')['price_per_person'].agg(['count', 'median']).sort_values('count', ascending=False).round(1))
+```
+
+Expliquer pourquoi on garde les communes avec plus de 15 airbnbs et expliquer que leur médiane n'est pas forcément représentative
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 673}
+#| executionInfo: {elapsed: 212, status: ok, timestamp: 1796546122471, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - Figure 5
+df_EDA_top = df_EDA.copy()
+
+nairbnb = df_EDA_top['neighbourhood_cleansed'].value_counts()
+df_EDA_top = df_EDA_top[df_EDA_top['neighbourhood_cleansed'].isin(nairbnb[nairbnb >= 15].index)]
+
+print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_person'].agg(['count', 'median']).sort_values('median', ascending=False).round(1))
+
+# number of listings under each municipality name
+df_EDA_top['commune_label'] = (df_EDA_top['neighbourhood_cleansed'].astype(str) + ' (n=' +
+                               df_EDA_top['neighbourhood_cleansed'].astype(str).map(nairbnb).astype(str) + ')')
+
+ordre2 = df_EDA_top.groupby('commune_label')['log_price_per_person'].median().sort_values().index
+plt.figure(figsize=(12, 5))
+sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
+plt.xticks(rotation=30, ha='right')
+plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
+plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Après regroupement des communes de moins de 15 logements dans « Other », il reste 8 catégories. La commune de Genève concentre 719 logements sur 1 018 (71 %) : la variable commune ne distingue donc pas les logements de la grande majorité de l'échantillon. Les prix médians vont de 97 (Vernier) et 100 (Thônex) à 176 (Carouge), avec Grand-Saconnex à 122, Lancy à 129, Genève à 149, « Other » à 152 et Versoix à 155. Les boîtes se chevauchent largement. Le test de Kruskal-Wallis est significatif (p < 0,001), mais l'écart entre communes reste modeste par rapport à celui observé entre les types de logement.
+
+Plusieurs groupes sont petits (Versoix : 15, Thônex : 18, Vernier : 21, Lancy : 22, Carouge : 30), ce qui rend leurs médianes peu fiables. La catégorie « Other » (101 logements de communes très différentes) et Versoix ont les boîtes les plus étalées. Les valeurs extrêmes repérées auparavant apparaissent aussi sur ce graphique, dans la commune de Genève et dans « Other ».
+
+**Recommandations (à discuter en groupe).**
+- Utiliser la commune avec prudence : une seule catégorie contient 71 % des logements et les petits groupes ne permettent pas de conclusions solides.
+- Prendre « Commune de Genève » comme catégorie de référence dans le modèle.
+- Compléter par la distance au centre, qui mesure la localisation plus finement à l'intérieur de la commune de Genève.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 743, status: ok, timestamp: 1796546126176, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 9 (first row only : log price)
+df_geo = df_EDA.copy()
+
+# The landmark is Cornavin train station (arbitrarily chosen)
+lat0, lon0 = 46.2101, 6.1424
+# Calculating the distance as the crow flies between the station and the Airbnb accommodations
+# The calculation was generated entirely by AI (here, 6371 is the Earth's radius)
+df_geo['dist_center_km'] = 6371 * np.sqrt(
+    (np.radians(df_geo['latitude'] - lat0))**2 +
+    (np.radians(df_geo['longitude'] - lon0) * np.cos(np.radians(lat0)))**2)
+
+print(df_geo['dist_center_km'].describe().round(2))
+
+# Relationship between the distance to the centre and log_price and log_price_per_person
+print("Spearman with log_price :", round(df_geo[['dist_center_km', 'log_price']].corr(method='spearman').iloc[0, 1], 2))
+print("Spearman with log_price_per_person :", round(df_geo[['dist_center_km', 'log_price_per_person']].corr(method='spearman').iloc[0, 1], 2))
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+sns.regplot(data=df_geo, x='dist_center_km', y='log_price', lowess=True,
+            scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
+axes[0].set_title("Log price vs distance to center (km)")
+axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price in CHF)')
+
+# Box plot by categories of distance from the centre, based on log_price
+df_geo['dist_bin'] = pd.cut(df_geo['dist_center_km'], bins=[0, 1, 2, 3, 5, 10, 100])
+sns.boxplot(data=df_geo, x='dist_bin', y='log_price', color='lightsteelblue', ax=axes[1])
+axes[1].set_title("Log price by distance band (km)")
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price in CHF)')
+plt.tight_layout()
+plt.show()
+
+# Scatter plot of Airbnbs by distance from the centre, based on log_price_per_person
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+sns.regplot(data=df_geo, x='dist_center_km', y='log_price_per_person', lowess=True,
+            scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
+axes[0].set_title("Log price_per_person vs distance to center (km)")
+axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+
+# Box plot by categories of distance from the centre, based on log_price_per_person
+sns.boxplot(data=df_geo, x='dist_bin', y='log_price_per_person', color='lightsteelblue', ax=axes[1])
+axes[1].set_title("Log price per person by distance band (km)")
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les logements sont proches du centre : la médiane est à 1,5 km de la gare Cornavin, 75 % des logements sont à moins de 2,9 km et le plus éloigné est à 14,7 km. La corrélation de Spearman avec le logarithme du prix est quasi nulle (-0,03). La courbe lissée est presque plate jusqu'à 4 km environ, puis descend légèrement. Les boîtes par tranche de distance se ressemblent, avec une médiane un peu plus basse au-delà de 5 km. La dernière tranche (plus de 10 km) contient très peu de logements et n'est pas fiable.
+
+La distance au centre explique donc très peu le prix à Genève. Cela s'accorde avec le résultat par commune : le lieu pèse peu, alors que la taille (corrélation de 0,62 entre la capacité et le prix dans l'analyse d'Anaïs) pèse beaucoup. Une explication possible est que le territoire est petit et que des logements chers existent aussi loin du centre.
+
+**Recommandations (à discuter en groupe).**
+- Garder la distance dans le modèle pour tester son effet, mais ne pas s'attendre à un poids important.
+- Ne pas présenter la localisation comme un facteur majeur dans la réponse à la RQ1, sauf si le modèle complet le montre.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 578, status: ok, timestamp: 1796546131155, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Report - Figure 10 (first map on price only)
+# Map of Airbnbs colour-coded by log_price (extreme values excluded)
+lo, hi = df_geo['log_price'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price'],
+                 cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price in CHF)')
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+
+# Correction to the map stretching suggested by the AI
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+
+plt.xlabel("Longitude"); plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price")
+plt.tight_layout()
+plt.show()
+
+# Map of Airbnbs colour-coded by log_price_per_person (extreme values excluded)
+lo, hi = df_geo['log_price_per_person'].quantile([0.05, 0.95])
+plt.figure(figsize=(9, 8))
+sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price_per_person'],
+                 cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
+plt.colorbar(sc, label='log(price per person in CHF)')
+plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
+plt.legend()
+
+plt.gca().set_aspect(1 / np.cos(np.radians(46.2)))
+
+plt.xlabel("Longitude"); plt.ylabel("Latitude")
+plt.title("Listings in Geneva, coloured by log price per person")
+plt.tight_layout()
+plt.show()
+```
+
+**Observations.** Les logements sont concentrés autour du centre de Genève, avec quelques points isolés dans les communes périphériques, surtout au nord et à l'ouest. Aucun motif géographique clair n'apparaît : les points jaunes (prix élevés) et violets (prix bas) sont mélangés dans le centre comme en périphérie. Cela confirme le faible lien entre distance au centre et prix. L'échelle de couleur est limitée entre les percentiles 5 et 95 du logarithme du prix pour que les valeurs extrêmes n'écrasent pas le graphique.
+
+Limite : les coordonnées publiées par Inside Airbnb sont légèrement déplacées pour protéger la vie privée des hôtes, la position exacte n'est donc pas connue.
+
+**Recommandations (à discuter en groupe).**
+- Ne pas utiliser latitude et longitude directement dans le modèle : la distance au centre et la commune résument déjà l'information.
+- La carte par commune prévue dans le projet est à faire séparément.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 635}
+#| executionInfo: {elapsed: 124, status: ok, timestamp: 1796546136419, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# EDA on Superhosts
+sh = df_EDA.loc[df_EDA['host_is_superhost'], 'log_price']
+nsh = df_EDA.loc[~df_EDA['host_is_superhost'], 'log_price']
+print("Superhost :", len(sh), "| Non superhost :", len(nsh))
+print("Median price :", df_EDA.groupby('host_is_superhost')['price'].median().round(1).to_dict())
+print("Median differences : {:.1%}".format(np.exp(sh.median() - nsh.median()) - 1))
+print("Mann-Whitney :", mannwhitneyu(sh, nsh))
+
+# Do Superhosts have larger accommodations?
+print(df_EDA.groupby('host_is_superhost')[['accommodates', 'bedrooms']].median())
+
+plt.figure(figsize=(6, 5))
+sns.boxplot(data=df_EDA, x='host_is_superhost', y='log_price', color='lightsteelblue')
+plt.title("Log price: superhost vs not")
+plt.show()
+```
+
+**Observations.** 198 logements (19 %) appartiennent à des superhosts et 820 à des hôtes ordinaires. Le prix médian des superhosts est de 166,5 par nuit contre 142,7, soit environ 17 % de plus. Cet écart n'est toutefois pas significatif au seuil de 5 % (Mann-Whitney, p = 0,064) : c'est une tendance, pas une preuve. Sur le graphique, les boîtes se chevauchent largement. Les prix extrêmes sont presque tous chez des hôtes ordinaires, ce qui allonge leur distribution mais n'affecte pas la médiane.
+
+L'écart ne s'explique pas par la taille : la médiane est de 2 personnes et 1 chambre dans les deux groupes.
+
+**Recommandations (à discuter en groupe).**
+- Présenter le statut de superhost comme un facteur secondaire, dont l'effet est incertain.
+- Le tester dans le modèle final pour voir s'il garde un effet à taille et type de logement égaux.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 542}
+#| executionInfo: {elapsed: 129, status: ok, timestamp: 1796546138807, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# EDA on superhosts
+sh2 = df_EDA.loc[df_EDA['host_is_superhost'], 'log_price_per_person']
+nsh2 = df_EDA.loc[~df_EDA['host_is_superhost'], 'log_price_per_person']
+print("Median price :", df_EDA.groupby('host_is_superhost')['price_per_person'].median().round(1).to_dict())
+print("Median differences : {:.1%}".format(np.exp(sh2.median() - nsh2.median()) - 1))
+print("Mann-Whitney :", mannwhitneyu(sh2, nsh2))
+
+plt.figure(figsize=(6, 5))
+sns.boxplot(data=df_EDA, x='host_is_superhost', y='log_price_per_person', color='lightsteelblue')
+plt.title("Log price per person: superhost vs not")
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 825}
+#| executionInfo: {elapsed: 358, status: ok, timestamp: 1796546140854, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+REGROUPER = True   # set to False if we don't want to group large values
+
+# Copie de travail (df_n reste intact)
+d = df_geo.dropna(subset=['bedrooms', 'bathrooms']).copy()
+# Types of accommodation: Hotel rooms and shared rooms account for only 8 accommodation options.
+d['room_type'] = d['room_type'].replace({'Hotel room': 'Other type', 'Shared room': 'Other type'})
+
+# Grouping of extreme values
+if REGROUPER:
+    d['accommodates'] = d['accommodates'].clip(upper=8)
+    d['bedrooms'] = d['bedrooms'].clip(upper=5)
+
+# Creation of the missing variable 'commune_grp'
+nairbnb = d['neighbourhood_cleansed'].value_counts()
+communes_top = nairbnb[nairbnb >= 15].index
+d['commune_grp'] = d['neighbourhood_cleansed'].apply(lambda x: x if x in communes_top else 'Other')
+d['commune_grp'] = d['commune_grp'].astype('category')
+
+# Variable types
+taille = 'accommodates + bedrooms + bathrooms'
+type_ = "C(room_type, Treatment('Entire home/apt'))"
+lieu = "dist_center_km + C(commune_grp, Treatment('Commune de Genève'))"
+
+modeles = {
+    'Taille': f'log_price ~ {taille}',
+    'Type':   f'log_price ~ {type_}',
+    'Lieu':   f'log_price ~ {lieu}',
+    'Tout':   f'log_price ~ {taille} + {type_} + {lieu}',
+    'Tout + durée séjour': f'log_price ~ {taille} + {type_} + {lieu} + quote_nights'}
+
+print(f"{len(d)} logements, REGROUPER = {REGROUPER}\n")
+print(d['room_type'].value_counts(), "\n")
+
+for nom, f in modeles.items():
+    m = smf.ols(f, d).fit()
+    print(f"{nom:22s} R² = {m.rsquared:.3f} | Adjusted R² = {m.rsquared_adj:.3f}")
+
+# Effet de chaque variable en % sur le prix (modèle complet)
+# Références : Entire home/apt (type) et Commune de Genève (commune)
+m = smf.ols(modeles['Tout'], d).fit()
+effets = ((np.exp(m.params) - 1) * 100).round(1).drop('Intercept')
+print("\nEffect on price, in % (ceteris paribus) :")
+display(effets)
+```
+
+**Observations.** La taille du logement (capacité, chambres, salles de bain) est la famille de variables qui explique le plus le prix : R² de 0,415, contre 0,197 pour le type de logement et 0,025 seulement pour le lieu (distance et commune). Le modèle complet atteint 0,503. Les familles se recoupent (la somme de leurs R² dépasse 0,50), car les logements entiers sont aussi les plus grands. Ajouter la durée du séjour simulé ne change rien (0,503), son effet est négligeable. Ce résultat est cohérent avec l'analyse faite au préalable, où la capacité est la variable la plus corrélée au prix (0,62).
+
+Dans le modèle complet, à autres caractéristiques égales, une personne de plus fait monter le prix d'environ 17 %, une chambre de plus d'environ 11 % et une salle de bain de plus d'environ 19 %. Une chambre privée coûte environ 30 % de moins qu'un logement entier, ce qui est proche de l'écart de 39 % observé à capacité comparable. La distance au centre a un effet faible (environ -5 % par km).
+
+**Recommandations (à discuter en groupe).**
+- Réponse à la sous-question 1 : la taille explique le plus le prix, ensuite le type de logement, et le lieu en dernier.
+- Variables à garder dans le modèle final : capacité, chambres, salles de bain, type de logement, distance au centre, et éventuellement la commune et le statut de superhost.
+- Ne pas retenir la durée du séjour simulé.
+- Limite à mentionner : la moitié environ de la variation du prix n'est pas expliquée (R² de 0,50). D'autres facteurs, comme les équipements ou la qualité de l'annonce, ne sont pas mesurés ici.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 206}
+#| executionInfo: {elapsed: 91, status: ok, timestamp: 1796546145017, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - Table 3
+noms = {'Taille': ('Size', 'Capacity, bedrooms, bathrooms'),
+        'Type': ('Type', 'Room type'),
+        'Lieu': ('Location', 'Distance to centre, municipality'),
+        'Tout': ('Full', 'All of the above')}
+
+t3 = pd.DataFrame([{'Model': noms[k][0], 'Explanatory variables': noms[k][1],
+                    'R²': smf.ols(modeles[k], d).fit().rsquared,
+                    'Adjusted R²': smf.ols(modeles[k], d).fit().rsquared_adj}
+                   for k in noms]).set_index('Model')
+
+display(t3.style.format({'R²': '{:.3f}', 'Adjusted R²': '{:.3f}'}))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 457}
+#| executionInfo: {elapsed: 65, status: ok, timestamp: 1796546147106, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - analysis RQ1
+m_rob = smf.ols(modeles['Tout'], d).fit(cov_type='HC3')
+res = pd.DataFrame({
+    'effet_%': (np.exp(m_rob.params) - 1) * 100,
+    'p_value': m_rob.pvalues,
+}).drop('Intercept').round(3)
+display(res)
+```
+
+**Significativité des effets (erreurs standard robustes).** Le tableau reprend le modèle complet (taille, type de logement, lieu) et indique pour chaque variable son effet sur le prix en % et sa p-value. La p-value indique si l'effet observé peut être dû au hasard : en dessous de 0,05, on considère l'effet comme significatif. Nous utilisons des erreurs standard robustes (HC3), car la dispersion des prix varie fortement d'un logement à l'autre (les logements chers sont beaucoup plus dispersés), ce qui fausse les erreurs standard classiques.
+
+**Observations.** La taille et le type de logement ont des effets significatifs (p < 0,01) : +17 % par personne, +11 % par chambre, +19 % par salle de bain, −30 % pour une chambre privée. La distance au centre a aussi un effet significatif (−5 % par km), qui n'apparaissait pas dans la corrélation simple car les logements éloignés sont plus grands. Parmi les communes, seuls Lancy (−21 %) et Grand-Saconnex (+17 %) sont significatifs.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 494}
+#| executionInfo: {elapsed: 61, status: ok, timestamp: 1796546149321, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - pareil que cellule d'avant mais sans 1% extreme
+d_sans = d[d['price'] <= d['price'].quantile(0.99)].copy()
+
+m_avec = smf.ols(modeles['Tout'], d).fit(cov_type='HC3')
+m_sans = smf.ols(modeles['Tout'], d_sans).fit(cov_type='HC3')
+
+comp = pd.DataFrame({
+    'effet_% (tous)': (np.exp(m_avec.params) - 1) * 100,
+    'p (tous)': m_avec.pvalues,
+    'effet_% (sans 1%)': (np.exp(m_sans.params) - 1) * 100,
+    'p (sans 1%)': m_sans.pvalues,
+}).drop('Intercept').round(3)
+
+print(len(d), "accommodation at all price points |", len(d_sans), "excluding the top 1%")
+print(f"R² : {m_avec.rsquared:.3f} (tous) | {m_sans.rsquared:.3f} (excluding the top 1%)")
+display(comp)
+```
+
+**Robustesse aux prix extrêmes.** Le groupe n'ayant pas encore tranché sur le traitement des prix extrêmes, nous comparons le modèle complet estimé sur tous les logements et sans le 1 % le plus cher. Si les effets et leur significativité changent peu, les conclusions ne dépendent pas de ce choix.
+
+**Observations.** Sans le 1 % le plus cher, les effets principaux restent stables (capacité, chambres, type de logement, distance). Seuls l'effet des salles de bain (19 % → 11 %) et celui de certaines communes changent.
+
+**Recommandation (à discuter).** Retirer les prix extrêmes dans le modèle final, les conclusions principales n'en dépendant pas.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 492}
+#| executionInfo: {elapsed: 40, status: ok, timestamp: 1796546151987, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - multicolinéarité, mentionné dans Analysis RQ1
+X = pd.DataFrame(m_avec.model.exog, columns=m_avec.model.exog_names)
+vif = pd.Series([variance_inflation_factor(X.values, i) for i in range(X.shape[1])],
+                index=X.columns).drop('Intercept').round(2)
+display(vif.sort_values(ascending=False))
+```
+
+**Multicolinéarité (VIF).** Le facteur d'inflation de la variance (VIF) mesure à quel point une variable est expliquée par les autres variables du modèle. Un VIF inférieur à 5 indique que la variable apporte une information distincte ; au-delà de 5, et surtout de 10, les variables sont trop liées entre elles et leurs effets deviennent difficiles à interpréter séparément.
+
+**Observations.** Tous les VIF sont inférieurs à 5 : pas de problème de multicolinéarité. Le retrait du nombre de lits est confirmé.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 457}
+#| executionInfo: {elapsed: 384, status: ok, timestamp: 1796546154513, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - résidus, mentionné dans Analysis RQ1
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+
+axes[0].scatter(m_avec.fittedvalues, m_avec.resid, alpha=0.3, s=12)
+axes[0].axhline(0, color='red')
+axes[0].set_xlabel("Predicted log price")
+axes[0].set_ylabel("Residual")
+axes[0].set_title("Residuals vs predicted values")
+
+sns.histplot(m_avec.resid, bins=50, ax=axes[1])
+axes[1].set_title("Distribution of residuals")
+
+plt.tight_layout()
+plt.show()
+```
+
+**Analyse des résidus.** Les résidus sont l'écart entre le prix réel et le prix prédit par le modèle. Dans un bon modèle, ils sont répartis au hasard autour de zéro, sans forme particulière (graphique de gauche), et leur distribution ressemble à une courbe en cloche centrée sur zéro (graphique de droite).
+
+**Observations.** Les résidus sont répartis au hasard autour de zéro et leur distribution est proche d'une cloche : le modèle est bien spécifié. Quelques résidus très élevés correspondent aux prix extrêmes.
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 488}
+#| executionInfo: {elapsed: 87, status: ok, timestamp: 1796546157002, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+#report - Table A1 (Appendix)
+# One table with the full model: effect, p-value, robustness and VIF
+# This code was generated with the help of AI (Claude) to combine the model results into one table
+
+def nice(n):
+    n = n.replace("C(room_type, Treatment('Entire home/apt'))[T.", "Room type: ")
+    n = n.replace("C(commune_grp, Treatment('Commune de Genève'))[T.", "Municipality: ")
+    n = n.replace(']', '')
+    return {'accommodates': 'Capacity (per guest)', 'bedrooms': 'Bedrooms (per bedroom)',
+            'bathrooms': 'Bathrooms (per bathroom)', 'dist_center_km': 'Distance to centre (per km)'}.get(n, n)
+
+tA = pd.DataFrame({
+    'Effect on price (%)': (np.exp(m_avec.params) - 1) * 100,
+    'p-value': m_avec.pvalues,
+    'Effect without top 1% (%)': (np.exp(m_sans.params) - 1) * 100,
+    'VIF': vif}).drop('Intercept')
+tA.index = [nice(i) for i in tA.index]
+tA.index.name = 'Variable'
+
+display(tA.style.format({'Effect on price (%)': '{:+.1f}',
+                         'p-value': lambda p: '< 0.001' if p < 0.001 else f'{p:.3f}',
+                         'Effect without top 1% (%)': '{:+.1f}',
+                         'VIF': '{:.2f}'}))
+```
+
+# Data cleaning - reviews
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 920}
+#| executionInfo: {elapsed: 3380, status: ok, timestamp: 1796750424758, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+df_reviews = pd.read_csv("/content/drive/MyDrive/Projet datascience/Données/reviews.csv")
+display(df_reviews.head())
+display(df_reviews.tail())
+display(df_reviews.info())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 260}
+#| executionInfo: {elapsed: 689, status: ok, timestamp: 1796750428706, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+df_reviews_essentials = df_reviews[['listing_id',
+                                    'date',
+                                    'comments']]
+df_reviews_essentials.head()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 13, status: ok, timestamp: 1796750430809, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Converting the 'date' column to datetime
+df_reviews_essentials['date'] = pd.to_datetime(df_reviews_essentials['date'])
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 268}
+#| executionInfo: {elapsed: 374, status: ok, timestamp: 1796750433045, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Removal of observations with empty or null comments
+print(f"Number of comments before cleaning : {len(df_reviews_essentials)}")
+
+df_reviews_essentials = df_reviews_essentials.dropna(subset=['comments'])
+
+df_reviews_cleaned = df_reviews_essentials[df_reviews_essentials['comments'].str.strip() != ""].copy()
+
+print(f"Number of comments after cleaning : {len(df_reviews_cleaned)}")
+
+# Converting 'comments' to string
+# Report - Table 2
+df_reviews_cleaned['comments'] = df_reviews_cleaned['comments'].astype('string')
+display(df_reviews_cleaned.dtypes)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 510}
+#| executionInfo: {elapsed: 1044, status: ok, timestamp: 1796750436494, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Filter the reviews to keep only those properties listed in 'df_listing_cleaned'
+df_reviews_cleaned = df_reviews_cleaned[df_reviews_cleaned['listing_id'].isin(df_listing_cleaned['id'])].copy()
+
+# Displaying information
+print(f"Number of comments before filtering : {len(df_reviews_essentials)}")
+print(f"Number of comments after filtering : {len(df_reviews_cleaned)}")
+display(df_reviews_cleaned.head())
+
+df_reviews_cleaned.dtypes
+```
+
+## Data preparation
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 503, status: ok, timestamp: 1796750440527, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Merging the 'reviews' and 'listing' datasets
+df_reviews_cleaned = df_reviews_cleaned.rename(columns={'listing_id': 'id'})
+
+df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='left')
+display(df_reviews_merged.head())
+display(df_reviews_merged.tail())
+display(df_reviews_merged.shape)
+```
+
+```{python}
+#| executionInfo: {elapsed: 240, status: ok, timestamp: 1796750443886, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Spliting the data into two categories: review_scores_rating below 4.82 (median review score rating) and above
+df_reviews_merged_below = df_reviews_merged[df_reviews_merged['review_scores_rating'] < 4.82].copy()
+df_reviews_merged_above = df_reviews_merged[df_reviews_merged['review_scores_rating'] >= 4.82].copy()
+```
+
+## Analyse générale
+
+Tests to know what to do with the reviews
+
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 167473, status: ok, timestamp: 1796753840952, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Report - Table 5
+# Language detection, using the langdetect library
+from langdetect import DetectorFactory
+DetectorFactory.seed = 0   # makes the language detection give the same result every time
+
+def detect_language(text):
+    try:
+        return detect(text)
+    except:
+        return 'unknown'
+
+df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
+
+print(df_reviews_merged['language'].value_counts())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 32, status: ok, timestamp: 1796552416157, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+print("Nombre d'observations :", len(df_reviews_merged))
+print("Somme des langues :", df_reviews_merged['language'].value_counts().sum())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 642}
+#| executionInfo: {elapsed: 41, status: ok, timestamp: 1796546356290, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+display(df_reviews_merged.head())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 506, status: ok, timestamp: 1796750453677, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Multilingual model for sentence segmentation
+nlp = spacy.blank("xx")
+nlp.add_pipe("sentencizer")
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 41188, status: ok, timestamp: 1796750498051, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Each sentence will be stored along with the property ID and its details, enabling us subsequently to identify the topics covered in each sentence
+import re
+
+sentence_data=[]
+
+for index, row in df_reviews_merged.iterrows():
+    document = nlp(re.sub(r'<br\s*/?>', ' ', str(row['comments'])))
+
+    for sentence in document.sents:
+        sentence_data.append({
+            'id': row['id'],
+            'sentence': sentence.text,
+            'price': row['price'],
+            'room_type': row['room_type'],
+            'bedrooms': row['bedrooms'],
+            'bathrooms': row['bathrooms'],
+            'neighbourhood_cleansed': row['neighbourhood_cleansed']
+        })
+
+df_sentences = pd.DataFrame(sentence_data)
+
+print(df_sentences.head())
+print("Number of sentences :", len(df_sentences))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 2930, status: ok, timestamp: 1796552445306, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Vectorisation using TF-IDF
+# Creating the vectoriser
+tfidf = TfidfVectorizer(
+    lowercase=True,
+    stop_words=None,
+    ngram_range=(1, 2),
+    min_df=5,
+    max_df=0.90
+)
+
+# Converting sentences into numerical vectors
+tfidf_matrix = tfidf.fit_transform(df_sentences['sentence'])
+
+print("Matrix shape :", tfidf_matrix.shape)
+```
+
+Notes pour nous :
+
+ngram_range=(1, 2) : prend en compte les mots seuls et les combinaisons de deux mots, par exemple « emplacement » et « centre ville ».
+
+min_df=5 : ignore les termes présents dans moins de cinq phrases.
+
+max_df=0.90 : ignore les termes présents dans plus de 90 % des phrases.
+
+stop_words=None : on évite ici de supprimer uniquement les stopwords anglais, puisque les commentaires peuvent être multilingues
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 77, status: ok, timestamp: 1796552565853, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Identifying the most important terms using the average TF-IDF score for each term across all sentences
+
+# Calculating the average score for each term
+mean_tfidf = np.asarray(tfidf_matrix.mean(axis=0)).flatten()
+
+# Association of scores with terms
+terms = tfidf.get_feature_names_out()
+
+df_terms = pd.DataFrame({
+    'Term': terms,
+    'TF_IDF': mean_tfidf
+})
+
+# Sorting terms by importance
+df_terms = df_terms.sort_values(
+    by='TF_IDF',
+    ascending=False
+)
+
+print(df_terms.head(30))
+```
+
+```{python}
+#| executionInfo: {elapsed: 166, status: ok, timestamp: 1796750905483, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Identifying themes using embeddings and cosine similarity
+# Categories
+categories = {
+    'location': 'The location, neighbourhood, proximity to the city centre and public transport',
+    'cleanliness': 'The cleanliness, hygiene and tidiness of the accommodation',
+    'bedrooms': 'The bedrooms, beds, sleeping comfort and available space',
+    'bathrooms': 'The bathrooms, showers and toilets',
+    'amenities': 'The amenities, kitchen, wifi and equipment available',
+    'host': 'The host, friendliness, helpfulness and communication',
+    'check_in': 'The check-in process, arrival, keys and access to the accommodation',
+    'noise': 'Noise, quietness and sound insulation',
+    'value_for_money': 'The price, affordability and value for money',
+    'general': 'The stay in general, overall experience, recommendation and wish to come back'
+}
+
+category_names = list(categories.keys())
+category_descriptions = list(categories.values())
+```
+
+```{python}
+#| eval: false
+#| colab: {base_uri: https://localhost:8080/, height: 520, referenced_widgets: [052ab03a326a4ce9b2ddc5832f5e5f97, 032ebdb9b1e04f0e9a0af39ebbb79bd6, 99760dfb42a94d788cd5209fe5a37f45, 91dddfae6242440f9fbad6acb08d5654, f113102b354346ac9d71fb8f77132ef9, 783896ca40a64395986ff7f2e167c86d, 8772fbfd017d4ae889c327724c2c82bd, 374c1af7675e4fd5be8c127762a8aa17, 1a9d060820334aa5b95a6069a87acaee, 72bdf1c20b9746ce9049ce363aa290d0, cc56c4d21c7d4535a078e019f01db199, fdb17d4e0f4c46918d9d5c02687ba217, b23dfb7e5238410487ac725fcdbed563, 65d7605aceaa43b3a2aa2ad0c14c9f7d, 95678ab6197a419491ccc5df23d65541, e3dc190f11214484b7cc3d392574c8cc, 5ac1d190fa704bd0a62db4b68f111c13, 370eb888233345c88d3c6bd0ab1d908d, 453e997926a74567914ec1074c43404c, 946bccc6305e4dfc956a991ac2235582, 2a563f92c36f4985bdfcc19906dc892f, 56067d334d8b46ab8cf62c515296bf0b, c93fdc18cb1645e78a9be07e1327d510, e31f9035114c47b1b8111374e0296880, 15a16de0f0874e218ccd01b7e82bf68a, 21d6d81c1c4e49eea57cf22a2f6ab7ef, 2d7bbd18b667499ea840e0a275941ef5, 4d27d7ce97be4601b796cffab2691fb1, 3d00cdc9e53e41b09baae03bce66717f, bf1a5c3d88944172b31ac0acc079d92f, 49af3f999fb84819baaf4938fe3e0a90, 2e94cdfe83ac4c10b3f1e3d8b5ffa3da, 475f77b98ada446ba800693cd3a13365, be4baa9782f5487abbcc46a545420472, f42116f9320e481ab2c86de5bdeb3fda, 4b00cd7bf7984b3c8870b5a798f797ea, c4acd42622a747c3b1e8ca7922212c75, 32888b5675924324a499ef9deb985e02, 0e580dc66d9a4ca991f0ea184c6590cb, c5af96945e4c4304b8f6d50e45c8001c, 7b6d702a19a74500840c22e8dd2de6ad, dd0a7fbc72ab4cb280e2a4edc62253d6, d332a28636ef43ad981a8cd193451e38, 9187b3c1b802496a91c9c991591a2083, 6827060f2ca64f0cabc56340d223353a, de4651115da74068b54eb5f5b42e2d9d, 63b9c950a6da47ed85c32dc701a5de60, e47c41516cc849e7abbafc05b2cee288, 4f5c2ad6e4cf4091889d8914c213059e, c4e1d197912c41348aed8f0e989d5c65, 40998ea2f2b7426ea9d748da171850fe, 18955b0dc06344959630489ceada54a2, 2928029f9071472c9f88ef48b09f8ed6, fc679c1794344d14a6f06643ba0bee57, a4d42b146d304590a9f942221bdcf5e6, e85474997185485880fc6ac4171bbfd2, a3911cd8366843d79c5bfdaae70decdb, 23b4a466d02c45e48bc54582af66e4ab, 38ca09db0de3419abef3c9d2d227fb53, 0bf011dacee7405ebd81f16a71788113, 363ddb14fc3e4d338980006e4d34d259, 316fcb397d1540c8830c99a930061251, 425dcfb3c2014185aa1ea0c0c42fefc9, 1d850d55220148ec9fad015b2c1c8b2e, 932d00cc72634701b05a56924827952c, e1919e5cb80445d2abc4b3502abb4f6b, 1e58652c6ea747c7af22376427a8058c, 821475d9c1014029b91d102c6b4710e1, 54365df725204824902d7d6fff368e1d, 77e3b1e3a479486d8434d7e4e1259056, 7a0f6091ca984603b26a619946e016ba, 5d28061366dc4f82a73cbe8f80e5d539, 3b48bbae60d4420ea05e580bb62f2ed4, e0378149d5044be7a0aef6b85e24bde1, 163d5ef40c8e46fabe4f0ad24d30c58e, c38ce0baec664ffa8452cd9d37bcb179, 16bc022f3b8848cea5c52cb726e3c858, 43ba4c44552445398614d9f762a025a9, b3a6b789243b4683a218c9783a525fb1, 8468ba9fcc0d469d9d9475da0164339e, 0fca1c37ef13431e96d755d283509afa, 0602c884016c462a8e231e16403662f5, b63f553924dc44fcbb2a82d5c74c73d5, 099f134813ff4df7b47037b1ed95674e, ca94e8968a594be68aa71d86e1c7bb7d, 26651d6b92594596869e234d2643229a, 3f7cb8538f44485f9fe62947058c5c14, fe4dbe0dd0f7491d8ad76bc7983222e0, 38b1814d5f5c45d9b28e02f85d6d39c0, ec91778cd1464f4494c1883e15357dfc, 7f6466bf1e064ca8b35a5a83eaac4b96, 9f457f2b66834438b1b88162e8bb3e84, 12eb09e4052545518ab682c342a0a1c5, b37a4d5ff1434dfe84e387f29f0c60d2, df98854e5abc4d36b372cfbb1f863df2, 08f8eb08f8734c0aa00b3a033cadaadb, 069902f19b1d447aadb028b8116267ed, 2a13c7222ea141fdb8581897952b8f53, 025dda5de2b14226aba56f1ee1643e80, a10004b8c6ff4a1bae574b2716d05b68, d8668ecd52d04e34932417f9348e4d9d, a292c10346b14e02a4ffd4055a6f64af, ac31381e086b4871935b7c13345db651, 4b17e2800af048a38f30eb1d21d7cd58, 665f3d510cd04efea47e2a7f92ccd536, 5ec009d2560e45c8bdd131e394395b85, 867029cedeec4020acf55bd8ee25265e, 16a337197ced4868bfb7a8cf26e8633e, aade36430ef84b2286ba5b384e7c7b50, e7586e489e1847a3a8a7897f69b4da7d, 4598f111dbf44875a91b21ba26a1bd64, 6eee8704bf7e4868875e8af265ae8e00, 230feadcd166424abacff8c1eb97f631, ba6671727037493f8a75305cd238af47, 9a120e019ef944d7b1afbbeaf9587ebd, e2b6f1f386ec425eac12cb50dc9b02f8, 7622d1614aef49048027adc6495e37eb, e14c129f8dcd4db4b88690a36bc1beec, 39d46c16473844e8ac3068d32cadad87, 856ffad7cb294ad898a6fac9d1711322, 92229569a24a4b36b6ae2fe93a7bc674, 2093424efb58446bbf316cbf43ae1142, b6ffaebf3d6c48499716f7451dc19611, f607e48bfaf8460386150b37e4cb6005, 133414d2a0c64bba9f6abf8a0bf91348, c0bc5d63e3fb4bd0878bc78063a12998, 3746058325d84578978973cdef4378ec, 74e1ef981f0a4afc8f15b4f934f6c3b0, 2dd000cfb302493c8461e0745d0600e5, 9e9a4b5f2505488883b412a1982188b4, d78882365da241709e94a4ca8ded4c6d, 9e42f0ae5201463bbdb105910256d1bf, 2f23db6fc6304aea9d6bf17046508354, 66706a48ec7c4054b2eddbdea044cbdc, 7c6e235b73dc4e6e82bef861119a147b, 6a8b6e7af8894fa8a80a9286c6f3b9f7, e9be1f16c9ab477b92a2861ef593cc47, d10c16ed32654989b285cd2ae692d0f1, 39b96b7e6bd14f4daa420dc9c8191502, 2c30211800ec4f1599c9caf99753741d, 006a859f7d0c475bb4385246be897494, 29b779eae8974c08ae5cc30fe09607e0, 3813e5ccb0d24fcf9c72a4903e19f740, d33669a96e1646b4a254af85374f24de, 7e2b2c60eea546089b391d80f2f3d996, 54233000fc654421bd6c52fdbca4964b, 663999b229f0488fb0764327e4461984, 845e09e2f7f649e7b95e7405bc418fbd, 0b215aae4dc641509ecd287df0d274e5, 05ce962c8bae4e67b95f3a3624d68140, 4db9a8d3b7164b9e86c0827967675956, a432e1e57f29420f9de9cc0e9b7b6a71, 2747dbaad9f04346aafda76c3b03e156, 49df8467375a4159b7ef4283de2805f1]}
+#| executionInfo: {elapsed: 3224421, status: ok, timestamp: 1796064699207, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# QUARTO : this cell is NOT run when the report is generated (it takes about 45 minutes).
+# The embeddings were computed once; the themes are reloaded from 'Données/sentences_sentiment.csv'.
+
+# Calculation of embeddings
+
+# Loading the multilingual model
+model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+
+# Converting sentences into embeddings
+sentence_embeddings = model.encode(df_sentences['sentence'].tolist(), show_progress_bar=True, batch_size=64)
+
+# Converting categories into embeddings
+category_embeddings = model.encode(category_descriptions)
+
+print(sentence_embeddings.shape)
+```
+
+```{python}
+#| eval: false
+# QUARTO : this cell is NOT run when the report is generated (it depends on the embeddings above).
+
+# Save the sentence embeddings in the Drive (so that they do not need to be computed again)
+np.save('Données/sentence_embeddings.npy', sentence_embeddings)
+print("Saved :", sentence_embeddings.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 1920, status: ok, timestamp: 1796750627366, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# QUARTO : this is the cell that provides the themes and sentiments used in Tables 8 and 9.
+# The long cells above (embeddings, cosine similarity, classification, sentiment) are kept to show
+# how these results were computed, but they are not run when the report is generated (#| eval: false).
+
+
+# Reload the sentences, their theme and their sentiment, already computed in the Drive
+# (instead of running the embedding model and the sentiment model again, which takes long)
+df_sentences = pd.read_csv('Données/sentences_sentiment.csv')
+print("Number of sentences :", len(df_sentences))
+print(df_sentences['best_category'].value_counts())
+print(df_sentences['sentiment'].value_counts(normalize=True).round(3))
+```
+
+```{python}
+#| eval: false
+#| colab: {base_uri: https://localhost:8080/, height: 258}
+#| executionInfo: {elapsed: 203, status: error, timestamp: 1796750645291, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# QUARTO : this cell is NOT run when the report is generated (it needs the embeddings, which are not recomputed).
+# The theme of each sentence is reloaded from 'Données/sentences_sentiment.csv'.
+
+# Cosine similarity calculation
+# Comparing each sentence with the different categories
+similarities = cosine_similarity(sentence_embeddings, category_embeddings)
+
+# Creating a DataFrame containing the scores
+df_similarity = pd.DataFrame(similarities, columns=category_names, index=df_sentences.index)
+
+df_sentences = pd.concat([df_sentences, df_similarity], axis=1)
+
+print(df_sentences.head())
+```
+
+```{python}
+#| eval: false
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 120, status: ok, timestamp: 1796064699605, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# QUARTO : this cell is NOT run when the report is generated (it needs the cosine similarities above).
+# The theme of each sentence is reloaded from 'Données/sentences_sentiment.csv'.
+
+# Classifying the sentences by category
+# Finding the category with the highest score
+df_sentences['best_category'] = df_similarity.idxmax(axis=1)
+
+# Recording the corresponding score
+df_sentences['best_score'] = df_similarity.max(axis=1)
+
+# Minimum similarity threshold
+threshold = 0.35
+
+# Classify sentences that are too far apart as 'other'
+df_sentences.loc[
+    df_sentences['best_score'] < threshold,
+    'best_category'
+] = 'other'
+
+print(df_sentences['best_category'].value_counts())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 436, status: ok, timestamp: 1796750682620, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Report - Figure 12
+# Visualization the frequency of the categories
+category_frequency = (df_sentences['best_category'].value_counts().drop('other', errors='ignore'))
+
+category_frequency.plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Number of sentences')
+plt.ylabel('Category')
+plt.title('Most frequently discussed Airbnb aspects')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 502, status: ok, timestamp: 1796750687815, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Count the number of words in each sentence
+df_sentences['word_count'] = (df_sentences['sentence'].str.split().str.len())
+
+# Add up the words by category
+category_words = (df_sentences.groupby('best_category')['word_count'].sum().sort_values(ascending=False))
+
+# Calculate the proportion of each category
+category_share = (category_words / category_words.sum() * 100)
+df_category_share = pd.DataFrame({'Number of words': category_words, 'Share (%)': category_share})
+
+print(df_category_share)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 96, status: ok, timestamp: 1796750691106, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# Report - Figure 13
+# View the section of the text
+df_category_share = df_category_share.drop('other', errors='ignore')
+
+df_category_share['Share (%)'].plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Share of words (%)')
+plt.ylabel('Category')
+plt.title('Share of review text by Airbnb aspect')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+Estimation de la place consacrée à chaque thème. Elle ne représente pas une mesure parfaite du contenu (une phrase peut contenir plusieurs thèmes) mais notre méthode n'attribue qu'une seule catégorie.
+
+```{python}
+#| eval: false
+# QUARTO : this cell is NOT run when the report is generated (it takes very long without a GPU).
+# It was run once on Colab's GPU and saved the result in 'Données/sentences_sentiment.csv'.
+# RQ2 - Sentiment of each sentence (multilingual model, free GPU on Colab)
+# Model : cardiffnlp/twitter-xlm-roberta-base-sentiment (positive / neutral / negative)
+# This code was generated with the help of AI (Claude)
+from transformers import pipeline
+import torch
+
+TEST = False   # True = test on 500 sentences ; False = all sentences
+
+print("GPU available :", torch.cuda.is_available())
+clf = pipeline('sentiment-analysis', model='cardiffnlp/twitter-xlm-roberta-base-sentiment',
+               tokenizer='FacebookAI/xlm-roberta-base',
+               device=0 if torch.cuda.is_available() else -1)
+
+texts = df_sentences['sentence'].astype(str).tolist()
+if TEST:
+    texts = texts[:500]
+out = clf(texts, batch_size=64, truncation=True, max_length=128)
+labels = [o['label'].lower() for o in out]
+
+if TEST:
+    display(pd.DataFrame({'sentence': texts[:20], 'sentiment': labels[:20]}))
+else:
+    df_sentences['sentiment'] = labels
+    # Save the result in the Drive, so that the model does not need to be run again
+    df_sentences[['id', 'sentence', 'best_category', 'sentiment']].to_csv('Données/sentences_sentiment.csv', index=False)
+    print(df_sentences['sentiment'].value_counts(normalize=True).round(3))
+```
+
+```{python}
+#| eval: false
+# QUARTO : this cell is NOT run when the report is generated; it is no longer needed,
+# because the cell "Reload the sentences, their theme and their sentiment" already loads everything.
+# RQ2 - Reload the sentiments already computed (instead of running the model again)
+saved = pd.read_csv('Données/sentences_sentiment.csv')
+assert len(saved) == len(df_sentences), "The sentences changed : run the model again"
+df_sentences['sentiment'] = saved['sentiment'].values
+print(df_sentences['sentiment'].value_counts(normalize=True).round(3))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 540}
+#| executionInfo: {elapsed: 898, status: ok, timestamp: 1796750800119, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# RQ2 - What do guests praise and criticise ? Sentiment by theme
+#report - Table 8
+tab = pd.crosstab(df_sentences['best_category'], df_sentences['sentiment'], normalize='index') * 100
+tab['Number of sentences'] = df_sentences['best_category'].value_counts()
+display(tab.round(1).sort_values('negative', ascending=False))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 1000}
+#| executionInfo: {elapsed: 9, status: ok, timestamp: 1796750809836, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# RQ2 - Manual check of the sentiment model on 50 random sentences
+display(df_sentences.sample(50, random_state=42)[['sentence', 'best_category', 'sentiment']])
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 584}
+#| executionInfo: {elapsed: 1144, status: ok, timestamp: 1796750932584, user: {displayName: Anaïs Develey, userId: '08238334278812558217'}, user_tz: -60}
+# RQ2 - Do low-rated listings receive more criticism ? (by theme)
+#report - Table 9
+# Low-rated = 25 % of listings with the lowest overall rating
+# Listings are compared (share of negative sentences per listing), not sentences, with a Mann-Whitney test
+# This code was generated with the help of AI (Claude)
+ratings = df_listing_cleaned.set_index('id')['review_scores_rating']
+q25 = ratings.quantile(0.25)
+df_sentences['rating'] = df_sentences['id'].map(ratings)
+df_sentences['group'] = np.select([df_sentences['rating'] <= q25, df_sentences['rating'] > q25],
+                                  ['Low-rated', 'Others'], default='No rating')
+print(f"Low-rated = overall rating of {q25:.2f} or less")
+
+rows = []
+for th in list(categories) + ['All themes']:
+    sub = df_sentences[df_sentences['group'] != 'No rating']
+    if th != 'All themes':
+        sub = sub[sub['best_category'] == th]
+    per_listing = (sub.assign(neg=sub['sentiment'] == 'negative')
+                      .groupby(['id', 'group'])['neg'].mean().reset_index())
+    low = per_listing.loc[per_listing['group'] == 'Low-rated', 'neg']
+    oth = per_listing.loc[per_listing['group'] == 'Others', 'neg']
+    rows.append({'Theme': th,
+                 'Negative sentences, low-rated (%)': (sub.loc[sub['group'] == 'Low-rated', 'sentiment'] == 'negative').mean() * 100,
+                 'Negative sentences, others (%)': (sub.loc[sub['group'] == 'Others', 'sentiment'] == 'negative').mean() * 100,
+                 'Listings (low-rated / others)': f"{len(low)} / {len(oth)}",
+                 'p-value (Mann-Whitney)': mannwhitneyu(low, oth).pvalue if len(low) and len(oth) else np.nan})
+t_rq2 = pd.DataFrame(rows).set_index('Theme')
+display(t_rq2.round(3))
+```
+
+## Analyse pour df_reviews_merged_below
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 8174, status: ok, timestamp: 1796552587000, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Each sentence will be stored along with the property ID and its details, enabling us subsequently to identify the topics covered in each sentence
+sentence_data1=[]
+
+for index, row in df_reviews_merged_below.iterrows():
+    document = nlp(row['comments'])
+
+    for sentence in document.sents:
+        sentence_data1.append({
+            'id': row['id'],
+            'sentence': sentence.text,
+            'price': row['price'],
+            'room_type': row['room_type'],
+            'bedrooms': row['bedrooms'],
+            'bathrooms': row['bathrooms'],
+            'neighbourhood_cleansed': row['neighbourhood_cleansed']
+        })
+
+df_sentences1 = pd.DataFrame(sentence_data1)
+
+print(df_sentences1.head())
+print("Number of sentences :", len(df_sentences1))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 2103, status: ok, timestamp: 1796552595984, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Converting sentences into numerical vectors
+tfidf_matrix1 = tfidf.fit_transform(df_sentences1['sentence'])
+
+print("Matrix shape :", tfidf_matrix1.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 30, status: ok, timestamp: 1796552598550, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+mean_tfidf1 = np.asarray(tfidf_matrix1.mean(axis=0)).flatten()
+
+# Association of scores with terms
+terms = tfidf.get_feature_names_out()
+
+df_terms1 = pd.DataFrame({
+    'Term': terms,
+    'TF_IDF': mean_tfidf1
+})
+
+# Sorting terms by importance
+df_terms1 = df_terms1.sort_values(
+    by='TF_IDF',
+    ascending=False
+)
+
+print(df_terms1.head(30))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 520, referenced_widgets: [d693f3cee925401f839122767ba76480, d3f16b62630f472fb9e44fe35fde4467, a7398ca081c5439ba4421f7d1769089d, 20503f7dec2a437aa0286dee97e10af8, d1cd51d6d41e4b948d6b5d7105872b9e, 131b0f2f627d4c599a689a0340e59311, 834a3df2a1dd48e79fb590d0b66314b2, 7bdf6088e51945579d302ce647e40770, f9f2bc37c3d547aa97425321dea0fc59, 5c2c351a9e22436d8a5b558ce95ad55c, 3f069f78e9eb4efe8ca1130210be30da, 90e8c8b32fa8458e83f1b49d431743f2, 1f6951422f4740ff87dd84b66a4ff243, f880e16ee3ee410495d1f085a3ccd3a9, 7167d6ab503146688a824660e4b15f8b, a4e1154533af46e4999016e2f37bd810, b386cd9abbed477f8db85020fffd235b, 142a903246fb4612a46eea87d286f9c5, 36b8cdfbf41c4452939656155954c61b, 28447b95acbf4874b92db09cb9962858, 24ccece66f274b80bbca53e2374497fe, adb3e054910e42cab4fb8dad164c58e5, e864ae9be9a34c06b382aad145d49ef4, 814f20b3a60c4d49841a50245976cbaf, f8d23b2383b14258943fb5e8bf49ea7d, bbbd797dce0847be833e17e0d0d42c79, 7245c6fa0c4a4dffaa1a227202def916, cd4fb4a45ed545999a9de516798a2ed5, 196a81caaed5492693e94fecfb474422, b7393e3818254815a5f9e08c40a1d2b9, 49fcdc15a57d41108f008a6696be52ae, 9bf6ccc56b6642cb97017db2aada6cbb, 5c92ba4b2cfb48a3991758201f776381, a7027a5eef10430ba31051c5d392d016, 6a9750412df149cf947a439cca8a4fa1, fe37bb17546c4b2382666857f5b179b5, 4d03c45011864c418bcdb7cea7d16022, 4701754f26464b1bbadc74e3ca7971f0, 25c6fa93fdd148309c57f3ffb16f2aee, 4a30b1c9114e4bf09899add970f46aac, 834183cc534a49b2b8f041d53443f4f6, d384d10b59e64fb58ba08ecfaded67fe, 6825c1d2b31b4e83bd02d38f6c87ee5d, bd74bcd557ff44f0a4efedf4c4dc5bcf, 7c5df79a7f784e188bcb4e423faae16d, 6709ef1768094da3958715fe17a75e8e, 86baf331070f41e694fa294ca9df6788, 6aba6696daa047f6b2521efc38cab1a0, 4e75add9a0df4cac8f5101486afa4996, 327605f2a47342a3a7fc11f50ea30487, a18361119b6041478e1d77d2175cebd2, 610f158c191f4f17bcbf1f607a6cf827, b387f5ae1c6e45e795d1b95522dc8948, abadb28af5ea45428ac4290eb05c7b59, f04a5ada2b844a10a88661154bfdbe93, bbfdadd5ca5b4981abfbfee63f6ab3c3, 2894e9f4477c49bb9552129db792439a, 9c842766c1544ea3800d035d58c03333, 6332ad29cd74449c847fed833e4281be, 473af92bb6724770ba5a3213d2df959d, a83e3f01e853459181713c49502bb263, dc74b053de944312af2673ce40c7b772, 52b3baaa678a4a0eae3de0e9da672f4b, 511acbf2e6ea49a98d2ca295359544e7, c0bc82ce06524f96be731adba58144bf, c788409a945c4bf0a20c0075441a3f6b, 90e76bb5fd0144159861d383b552e8a8, 8989b4c8da224831beab08e0b107e562, 6500288588fd4be483535f38b6437ce9, 32b33de99c8f4175af01ffb85f24ab6c, 3a9da09cd2774fe3ba7683073d0bb383, c7d7c81edb3442cd8a79ce85da76e1e7, 8bfe70533c1649ac8734a8ef5ada3ee3, 2ffba0a1b6a4423eb0b68e17a77667d3, 2a6e92889cfb4dc6aa8478391b92a876, e245e40cc59f4064a929d1eafc677e56, 252fc7e2d51e47a096e797394a699d03, 20a88f6926eb42ae8bdb42e75e93e34d, 8f5573c427d74e0a86572f8768d252a8, f06023b8fcf2439dbb083fb0addc96a8, 3747414201ab46ffa038a4fe1e611b8f, ae8485ab997a46ba94506c466d910999, 6004873a4fc14d3aaed0db0838c05c81, cddb2587c3454f81a84df669d1232cd1, 9c868a99cd684ea890a777e6e5153aea, 24e05985695f4d9eb86f9488d55dd0b4, b319370b39874cc1b64e7f6056e61fb0, adb78831385240b180a3a9bfbcd7bb48, dab4d10af6ed4f92bee1afe490c7a454, d24c95224fbf49778b34a6840a1f13bf, 7c4c29877cc1498aba7d965265cc9867, 9832cf084640493ca97b724ff60e2ba0, ffecc8531f6d4585845cc36c590ac3a3, cb4536ecf2e641d9833e3af0a91e6625, 140787a48d9a46e3929c2e8821a90379, 3595de20385245d699a33c931f3ccd20, 26c4097ce6f14edcaf96bb30e3806383, 48caf56935a64266b45b708e4be01a31, 3c5757e1adc0461aa923e4a89c6c0541, 9d52fe56ce594bfebe27da0eb5086fb4, 3f38a5006a394edeb4927777e3e41fd0, 403d6af27c494c51b1159335ce44a96a, e4176d9071d4469c9acb19a118a90b52, ab44ee710a6e4750a4853bb61350b7ea, c9a9bc2205174e26b96ff0496388edd9, 699b78651ca84bef86b5b7f17c11d7d0, 9eade049d7ad47218cebeced9cfc7abf, 09eeb718e03f4989b66306eb4e394431, 7c46475dd36741f499ef54cd3db9eb15, d83269824df0411da9f00ff5d06049ea, febadabf1e004ffba8b67b141924782e, 6e59b9a27b574b5589dbb129196386b4, 294a11020a5346c9993d38fcdfb3b941, c28d05bfcbb340b1ab4cd6d6667a9bce, 613896f6f4d945ec9af36852b6beec11, 42c32f92071844439f49dd60a446bec1, 5849824f5d164e9ebdde141be668983d, 786c1a92c3cd42ef9f08dc7fab995807, c94563f90fd54453abb8c6c6c4553e79, 853f60a4e3534e5e89d1b6c58a0df18b, 7ea6756e849a4c5f893610584782001e, fc45773bf92e4d0bb4ee8c5c12fa563f, 5dd1f4d9bba749138448bb46f90d873f, 6092cb9c1ac249648db9b8f321bb7fda, 9f3abf9f3a5a4dd1a0b409ea4597c41c, 5f629c0c0956434d8c5218750a061f2e, 6b93e6f5a32d4e538febc5be89bd07a0, ebf66c1a14d5493f90024dbcb375007f, b0dad4ab2cbe4be89616398d3ff06133, b1cc6279151b4177883dcc42092cb27e, c374ae4fc52a4eb89690dd9fa68b51f8, 0de2c57343ad4437993e5c841ac3cee0, b75668261baa404ba357989fec5f8937, e5db68d2ac2246f9a6075128930a3c17, 543066579f764fddac385909a125dcb6, a2223692b08c4d1eb41011dd8202f1a2, 2bd0e17e5af947b1bb713ab227a0ab6e, f59aadcf214f4870a17d070832c3e594, 626f31c0d8c64e7785fe38e9c7174ac8, f74dd90c68514595952b849ecdf96c3a, 190b1dd19f7043009f7581b5607269d3, f0ad70809ba3442e8a4f3bc07a16b4f1, 4e91cf60bd6c4ccaa98b973b8139afc6, a3d503bf9af6457484196c7ccda204f3, 497eaca73eda4218b6c59cb827836980, 5e68577466004272aab61683ae927bb1, 4f020fbeef4b45048f8e2c01e0df72ea, 01036a919a304f08ba1ba91930b942dd, eefc8b4db5744393be5877592b6016f9, b47cac7cf3d74cd786266400b44ba6d5, 1ebaba0aa2ae4e8b9e43fd362ac06735, 4cfecfef98364b828bd7d529dc212019, a68046c86a17480bb3eae40ded35e253, ec065b0368fd41a0a02a79577c418a5f]}
+#| executionInfo: {elapsed: 1282350, status: ok, timestamp: 1796547708234, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Calculation of embeddings
+
+# Loading the multilingual model
+model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+
+# Converting sentences into embeddings
+sentence_embeddings1 = model.encode(df_sentences1['sentence'].tolist(), show_progress_bar=True, batch_size=64)
+
+# Converting categories into embeddings
+category_embeddings = model.encode(category_descriptions)
+
+print(sentence_embeddings1.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 172, status: ok, timestamp: 1796549264870, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Cosine similarity calculation
+# Comparing each sentence with the different categories
+similarities1 = cosine_similarity(sentence_embeddings1, category_embeddings)
+
+# Creating a DataFrame containing the scores
+df_similarity1 = pd.DataFrame(similarities1, columns=category_names, index=df_sentences1.index)
+
+df_sentences1 = pd.concat([df_sentences1, df_similarity1], axis=1)
+
+print(df_sentences1.head())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 57, status: ok, timestamp: 1796549266992, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Classifying the sentences by category
+# Finding the category with the highest score
+df_sentences1['best_category'] = df_similarity1.idxmax(axis=1)
+
+# Recording the corresponding score
+df_sentences1['best_score'] = df_similarity1.max(axis=1)
+
+# Minimum similarity threshold
+threshold = 0.35
+
+# Classify sentences that are too far apart as 'other'
+df_sentences1.loc[
+    df_sentences1['best_score'] < threshold,
+    'best_category'
+] = 'other'
+
+print(df_sentences1['best_category'].value_counts())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 289, status: ok, timestamp: 1796549268697, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Visualization the frequency of the categories for df_reviews_merged_below
+category_frequency1 = (df_sentences1['best_category'].value_counts().drop('other', errors='ignore'))
+
+category_frequency1.plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Number of sentences')
+plt.ylabel('Category')
+plt.title('Most frequently discussed Airbnb aspects for airbnbs with a rating below 4.82')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 1154, status: ok, timestamp: 1796549271908, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Count the number of words in each sentence
+df_sentences1['word_count'] = (df_sentences1['sentence'].str.split().str.len())
+
+# Add up the words by category
+category_words1 = (df_sentences1.groupby('best_category')['word_count'].sum().sort_values(ascending=False))
+
+# Calculate the proportion of each category
+category_share1 = (category_words1 / category_words1.sum() * 100)
+df_category_share1 = pd.DataFrame({'Number of words': category_words1, 'Share (%)': category_share1})
+
+print(df_category_share1)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 160, status: ok, timestamp: 1796549273819, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# View the section of the text
+df_category_share1 = df_category_share1.drop('other', errors='ignore')
+
+df_category_share1['Share (%)'].plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Share of words (%)')
+plt.ylabel('Category')
+plt.title('Share of review text by Airbnb aspect')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+## Analyse pour df_reviews_merged_above
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 5333, status: ok, timestamp: 1796552619024, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Each sentence will be stored along with the property ID and its details, enabling us subsequently to identify the topics covered in each sentence
+sentence_data2=[]
+
+for index, row in df_reviews_merged_above.iterrows():
+    document = nlp(row['comments'])
+
+    for sentence in document.sents:
+        sentence_data2.append({
+            'id': row['id'],
+            'sentence': sentence.text,
+            'price': row['price'],
+            'room_type': row['room_type'],
+            'bedrooms': row['bedrooms'],
+            'bathrooms': row['bathrooms'],
+            'neighbourhood_cleansed': row['neighbourhood_cleansed']
+        })
+
+df_sentences2 = pd.DataFrame(sentence_data2)
+
+print(df_sentences2.head())
+print("Number of sentences :", len(df_sentences2))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 1277, status: ok, timestamp: 1796552623674, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Converting sentences into numerical vectors
+tfidf_matrix2 = tfidf.fit_transform(df_sentences2['sentence'])
+
+print("Matrix shape :", tfidf_matrix2.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 46, status: ok, timestamp: 1796552625241, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+mean_tfidf2 = np.asarray(tfidf_matrix2.mean(axis=0)).flatten()
+
+# Association of scores with terms
+terms = tfidf.get_feature_names_out()
+
+df_terms2 = pd.DataFrame({
+    'Term': terms,
+    'TF_IDF': mean_tfidf2
+})
+
+# Sorting terms by importance
+df_terms2 = df_terms2.sort_values(
+    by='TF_IDF',
+    ascending=False
+)
+
+print(df_terms2.head(30))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 99, referenced_widgets: [7231f20820ff41a3a9c4c1c8f323da2a, b20ba0859f8e412a81e26c1fcc15142d, f8c3614620df4123bf3aeaaf8787a45b, 883bf49cb7984298b7414f4daf9fc258, 6511ce59741a45c5a6b9daf67acb36f8, f0aeeb6b2cef4b62b04f55d8aecbd376, 8ff5e3cfa1844c9db2a103373a3b6e9a, 8e41f8c34e05437ca644f09bbe79cfde, a3d6ac6849e248fcb871d8bc9f957fe6, 6900d9aaf74b43b9a5aded4d177a6377, eafcc48fe3c74a60b11fe1df3146f5e7, 8d2f5f0b6fc1451f83882e669f9a6da5, 5b70f87f7aeb4c439e75db2ef68c9224, abdd69d887f0450394475b21e8a67ea1, 6ec15e346a8c468ea1a66a2b778cdc3d, e4a667ce24cb4194bd2bf0786adb6918, 1d44d2735451418b8390cf146185e718, f6e1a65adf2a46bf91981358f45d3b59, f3e3c31f557748efa2ebd14faf08a437, 9e7aa6ade935494790ab6fd2c0dbf663, 255b2588d36d44068542d486fad3c283, b806c0ec321f4c3fbeacf50b4a5d8139]}
+#| executionInfo: {elapsed: 1107393, status: ok, timestamp: 1796550399195, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Calculation of embeddings
+
+# Loading the multilingual model
+model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+
+# Converting sentences into embeddings
+sentence_embeddings2 = model.encode(df_sentences2['sentence'].tolist(), show_progress_bar=True, batch_size=64)
+
+# Converting categories into embeddings
+category_embeddings = model.encode(category_descriptions)
+
+print(sentence_embeddings2.shape)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 155, status: ok, timestamp: 1796551376089, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Cosine similarity calculation
+# Comparing each sentence with the different categories
+similarities2 = cosine_similarity(sentence_embeddings2, category_embeddings)
+
+# Creating a DataFrame containing the scores
+df_similarity2 = pd.DataFrame(similarities2, columns=category_names, index=df_sentences2.index)
+
+df_sentences2 = pd.concat([df_sentences2, df_similarity2], axis=1)
+
+print(df_sentences2.head())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 44, status: ok, timestamp: 1796551377709, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Classifying the sentences by category
+# Finding the category with the highest score
+df_sentences2['best_category'] = df_similarity2.idxmax(axis=1)
+
+# Recording the corresponding score
+df_sentences2['best_score'] = df_similarity2.max(axis=1)
+
+# Minimum similarity threshold
+threshold = 0.35
+
+# Classify sentences that are too far apart as 'other'
+df_sentences2.loc[
+    df_sentences2['best_score'] < threshold,
+    'best_category'
+] = 'other'
+
+print(df_sentences2['best_category'].value_counts())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 115, status: ok, timestamp: 1796551379542, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Count the number of words in each sentence
+df_sentences2['word_count'] = (df_sentences2['sentence'].str.split().str.len())
+
+# Add up the words by category
+category_words2 = (df_sentences2.groupby('best_category')['word_count'].sum().sort_values(ascending=False))
+
+# Calculate the proportion of each category
+category_share2 = (category_words2 / category_words2.sum() * 100)
+df_category_share2 = pd.DataFrame({'Number of words': category_words2, 'Share (%)': category_share2})
+
+print(df_category_share2)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 157, status: ok, timestamp: 1796551380896, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# View the section of the text
+df_category_share2 = df_category_share2.drop('other', errors='ignore')
+
+df_category_share2['Share (%)'].plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Share of words (%)')
+plt.ylabel('Category')
+plt.title('Share of review text by Airbnb aspect')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/, height: 564}
+#| executionInfo: {elapsed: 116, status: ok, timestamp: 1796551382993, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Visualization the frequency of the categories for df_reviews_merged_below
+category_frequency2 = (df_sentences2['best_category'].value_counts().drop('other', errors='ignore'))
+
+category_frequency2.plot(kind='barh', figsize=(10, 6))
+
+plt.xlabel('Number of sentences')
+plt.ylabel('Category')
+plt.title('Most frequently discussed Airbnb aspects for airbnbs with a rating below 4.82')
+plt.gca().invert_yaxis()
+plt.show()
+```
+
+##Sentiment analysis
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 9368, status: ok, timestamp: 1796552642301, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Sentiment analysis - Loading the model
+!pip install transformers==4.57.3 sentencepiece
+import torch
+from transformers import pipeline
+from transformers import AutoTokenizer, AutoModelForSequenceClassification, pipeline
+
+model_name = "cardiffnlp/twitter-xlm-roberta-base-sentiment"
+
+tokenizer = AutoTokenizer.from_pretrained(
+    model_name,
+    use_fast=False
+)
+
+model = AutoModelForSequenceClassification.from_pretrained(model_name)
+
+sentiment_model = pipeline(
+    "sentiment-analysis",
+    model=model,
+    tokenizer=tokenizer,
+    device=0 if torch.cuda.is_available() else -1
+)
+
+test = sentiment_model("The apartment was very clean and comfortable.")
+print(test)
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 43, status: ok, timestamp: 1796552659827, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Combining the two datasets for sentiment analysis
+df_sentences1['rating_group'] = 'Below median'
+df_sentences2['rating_group'] = 'Above median'
+df_sentences_sentiment = pd.concat([df_sentences1, df_sentences2], ignore_index=True)
+
+print("Number of sentences:", len(df_sentences_sentiment))
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 17815301, status: ok, timestamp: 1796570476634, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Applying sentiment analysis to all sentences
+
+sentiments = sentiment_model(
+    df_sentences_sentiment['sentence'].tolist(),
+    batch_size=32,
+    truncation=True
+)
+
+# Storing the results
+df_sentences_sentiment['sentiment'] = [
+    result['label'] for result in sentiments
+]
+
+df_sentences_sentiment['sentiment_score'] = [
+    result['score'] for result in sentiments
+]
+
+# Converting model labels into readable categories
+sentiment_mapping = {
+    'LABEL_0': 'Negative',
+    'LABEL_1': 'Neutral',
+    'LABEL_2': 'Positive'
+}
+
+df_sentences_sentiment['sentiment'] = (
+    df_sentences_sentiment['sentiment'].replace(sentiment_mapping)
+)
+
+print(df_sentences_sentiment[
+    ['sentence', 'rating_group', 'sentiment', 'sentiment_score']
+].head(10))
+
+print(df_sentences_sentiment['sentiment'].value_counts())
+```
+
+```{python}
+# Sentiment analysis - Below median rating
+
+sentiment_below = (
+    df_sentences_sentiment[
+        df_sentences_sentiment['rating_group'] == 'Below median'
+    ]['sentiment']
+    .value_counts(normalize=True) * 100
+)
+
+sentiment_order = ['Positive', 'Neutral', 'Negative']
+
+sentiment_below = sentiment_below.reindex(
+    sentiment_order,
+    fill_value=0
+)
+
+sentiment_below.plot(
+    kind='bar',
+    figsize=(8, 5)
+)
+
+plt.ylabel('Share of sentences (%)')
+plt.xlabel('Sentiment')
+plt.title('Sentiment analysis - Below median rating')
+plt.xticks(rotation=0)
+plt.ylim(0, 100)
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Sentiment analysis - Above median rating
+
+sentiment_above = (
+    df_sentences_sentiment[
+        df_sentences_sentiment['rating_group'] == 'Above median'
+    ]['sentiment']
+    .value_counts(normalize=True) * 100
+)
+
+sentiment_above = sentiment_above.reindex(
+    sentiment_order,
+    fill_value=0
+)
+
+sentiment_above.plot(
+    kind='bar',
+    figsize=(8, 5)
+)
+
+plt.ylabel('Share of sentences (%)')
+plt.xlabel('Sentiment')
+plt.title('Sentiment analysis - Above median rating')
+plt.xticks(rotation=0)
+plt.ylim(0, 100)
+
+plt.tight_layout()
+plt.show()
+```
+
+# Data cleaning - calendar
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 2524, status: ok, timestamp: 1796068074945, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+df_calendar = pd.read_csv("/content/drive/MyDrive/Projet datascience/Données/calendar.csv")
+display(df_calendar.head())
+display(df_calendar.tail())
+display(df_calendar.info())
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 32, status: ok, timestamp: 1796068074990, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+df_calendar_essentials = df_calendar[['listing_id',
+                                    'date',
+                                    'available']]
+df_calendar_essentials.head()
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 28, status: ok, timestamp: 1796068075106, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Converting the 'date' column to datetime
+df_calendar_essentials['date'] = pd.to_datetime(df_calendar_essentials['date'])
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 43, status: ok, timestamp: 1796068075204, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Converting the 'available' column to boolean
+df_calendar_essentials['available'] = df_calendar_essentials['available'].map({'t': True, 'f': False})
+```
+
+```{python}
+#| colab: {base_uri: https://localhost:8080/}
+#| executionInfo: {elapsed: 40, status: ok, timestamp: 1796068075243, user: {displayName: El Vinchie, userId: '09119871384767846173'}, user_tz: -60}
+# Keeping the accommodations listed in 'df_listing_cleaned' and the dates for March–April 2026
+df_calendar_cleaned = df_calendar_essentials[(df_calendar_essentials['listing_id'].isin(df_listing_cleaned['id'])) & (df_calendar_essentials['date'].between('2026-03-01', '2026-04-30'))].copy()
+
+# Displaying information
+print(f"Number of lines before filtering : {len(df_calendar_essentials)}")
+print(f"Number of lines after filtering : {len(df_calendar_cleaned)}")
+print(f"Number of individual accommodations : {df_calendar_cleaned['listing_id'].nunique()}")
+print(f"Period : {df_calendar_cleaned['date'].min()} au {df_calendar_cleaned['date'].max()}")
+
+display(df_calendar_cleaned.head())
+
+df_calendar_cleaned.dtypes
+```
+
