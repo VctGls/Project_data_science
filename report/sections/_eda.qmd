@@ -303,37 +303,6 @@ We also looked at amenities, which previous studies identify as a price determin
 #### Ratings overview   
 
 ```{python}
-#| executionInfo: {status: ok, timestamp: 1796563830711, user_tz: -60, elapsed: 3166, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
-#| colab: {base_uri: https://localhost:8080/, height: 1000}
-# Report - Figure 6
-review_cols = [col for col in df_EDA.columns if col.startswith("review_scores_")]
-
-fig, axes = plt.subplots(4, 2, figsize=(12, 13))
-bins = np.arange(1, 5.1, 0.1)
-
-for ax, col in zip(axes.flat, review_cols):
-    ax.hist(df_EDA[col].dropna(), bins=bins, edgecolor="white")
-    ax.set_title(col)
-    ax.set_xlabel("Rating (1–5)")
-    ax.set_ylabel("Number of listings")
-    ax.set_xticks([1, 2, 3, 4, 5])
-    ax.set_xlim(1, 5.05)
-
-[ax.set_title(c.replace('review_scores_rating', 'overall_rating').replace('review_scores_', '').replace('_', ' ').replace('checkin', 'check-in').capitalize()) for ax, c in zip(axes.flat, review_cols)]
-
-for ax in axes.flat[len(review_cols):]:
-    ax.axis("off")
-
-plt.tight_layout()
-plt.show()
-
-#print("Descriptive Statistics – Reviews columns")
-#display(df_EDA[review_cols].describe().T.round(2))
-```
-
-Figure 6 shows that all review scores are strongly left-skewed: for each category, most ratings lie between 4 and 5. This means that a rating of 4.5, for example, may not be as good as it seems.
-
-```{python}
 #| executionInfo: {status: ok, timestamp: 1796563834916, user_tz: -60, elapsed: 253, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 #| colab: {base_uri: https://localhost:8080/, height: 472}
 # Report - Figure 7
@@ -374,8 +343,6 @@ plt.xticks(fontsize=11); plt.yticks(fontsize=11)
 plt.tight_layout()
 plt.show()
 
-display(corr['price'].drop('price').sort_values(ascending=False).round(2))
-display(corr['price_per_person'].drop('price_per_person').sort_values(ascending=False).round(2))
 ```
 
 We use Spearman correlations, which rely on the ranking of listings and are therefore robust to extreme prices. Figure 8 shows that the size of the accommodation is the characteristic most strongly related to the price: capacity has the highest correlation (0.60), followed by the number of beds (0.44), bedrooms (0.38) and bathrooms (0.21).
@@ -609,15 +576,15 @@ df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='l
 
 # Report - Table 5
 # Language detection, using the langdetect library
-def detect_language(text):
-    try:
-        return detect(text)
-    except:
-        return 'unknown'
+#Remettre def detect_language(text):
+ #Remettre   try:
+  #Remettre      return detect(text)
+  #Remettre  except:
+   #Remettre     return 'unknown'
 
-df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
+#Remettre df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
 
-print(df_reviews_merged['language'].value_counts())
+#Remettre print(df_reviews_merged['language'].value_counts())
 
 ```
 

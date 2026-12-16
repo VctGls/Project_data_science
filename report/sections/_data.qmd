@@ -1,4 +1,4 @@
-# Data
+# Data {#sec-data}
 
 ## Sources
 The data comes from Inside Airbnb, an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 

@@ -1,10 +1,11 @@
 ---
-title: Project Title
+title: What drives Airbnb prices and reputation in Geneva?
 author:
- - Name I, First Name I
- - Name II, First Name II
- - Name III, First Name III
-institute: Name of the University
+ - Develey, Anaïs
+ - Glassey, Vincent
+ - Sandoz, Romain
+ - Qureshi, Neel
+institute: Université de Lausanne
 date: today
 title-block-banner: "#0095C8" # chosen for the university of lausanne
 toc-location: right
@@ -63,7 +64,7 @@ execute:
 <!-- {{< include sections/_introduction.qmd >}} -->
 {{< include sections/_data.qmd >}}
 {{< include sections/_eda.qmd >}}
-<!-- {{< include sections/_analysis.qmd >}} -->
+{{< include sections/_analysis.qmd >}}
 <!-- {{< include sections/_conclusion.qmd >}} -->
 
 
