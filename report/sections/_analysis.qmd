@@ -224,7 +224,274 @@ Before running the models, we set two conditions to decide whether the predictio
 ### Prediction accuracy
 Table 10 shows the results on the test set. Both models make smaller errors than the naive benchmark on average, mainly because they do better on the very expensive listings. However, for a typical listing, their error in CHF is about the same as that of the benchmark. The random forest is the most precise in percentage of the price, with a median error of about 23 %. The benchmark itself already performs well, because room type and capacity explain a large part of the price.
 
-```{Python}
+```{python}
+# RQ3 - Price prediction: final comparison table
+
+import numpy as np
+import pandas as pd
+
+from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import r2_score
+
+
+# --------------------------------------------------
+# Step 1 - Data preparation
+# --------------------------------------------------
+
+num_features = ['accommodates', 'bedrooms', 'bathrooms', 'dist_center_km']
+cat_features = ['room_type', 'commune_grp']
+features = num_features + cat_features
+
+def prepare(data):
+    out = data[['id', 'price', 'log_price'] + features].copy()
+
+    out[num_features] = out[num_features].astype(float)
+    out['room_type'] = out['room_type'].astype(str)
+    out['commune_grp'] = out['commune_grp'].astype(str)
+
+    # Add host ID from the original listing dataset
+    out = out.merge(df_listing[['id', 'host_id']], on='id', how='left')
+
+    # Create capacity groups for the naive benchmark
+    out['cap_grp'] = pd.cut(
+        out['accommodates'],
+        bins=[0, 1, 2, 3, 4, 6, np.inf],
+        labels=['1', '2', '3', '4', '5-6', '7+']
+    ).astype(str)
+
+    return out.reset_index(drop=True)
+
+
+data_all = prepare(d)
+
+
+# --------------------------------------------------
+# Step 2 - Train / test split
+# --------------------------------------------------
+
+SEED = 42
+
+price_group = pd.qcut(data_all['log_price'], 5, labels=False).to_numpy()
+
+groups = np.where(
+    data_all['host_id'].notna(),
+    data_all['host_id'],
+    -(np.arange(len(data_all)) + 1)
+)
+
+splitter = StratifiedGroupKFold(
+    n_splits=5,
+    shuffle=True,
+    random_state=SEED
+)
+
+train_idx, test_idx = next(
+    splitter.split(data_all, price_group, groups)
+)
+
+train = data_all.iloc[train_idx].reset_index(drop=True)
+test = data_all.iloc[test_idx].reset_index(drop=True)
+
+X_train = train[features]
+y_train = train['log_price']
+
+X_test = test[features]
+y_test = test['log_price']
+
+# Cross-validation folds inside the training set
+cv_splitter = StratifiedGroupKFold(
+    n_splits=5,
+    shuffle=True,
+    random_state=SEED
+)
+
+cv_folds = list(
+    cv_splitter.split(
+        train_idx,
+        price_group[train_idx],
+        groups[train_idx]
+    )
+)
+
+
+# --------------------------------------------------
+# Step 3 - Preprocessing
+# --------------------------------------------------
+
+preprocess = ColumnTransformer([
+    ('num', 'passthrough', num_features),
+    ('cat', OneHotEncoder(handle_unknown='ignore'), cat_features)
+])
+
+
+# --------------------------------------------------
+# Step 4 - Naive benchmark
+# --------------------------------------------------
+
+def naive_predict(train, test):
+
+    key = ['room_type', 'cap_grp']
+
+    med_key = (
+        train.groupby(key)['log_price']
+        .median()
+        .rename('pred')
+        .reset_index()
+    )
+
+    pred = test[key].merge(
+        med_key,
+        on=key,
+        how='left'
+    )['pred']
+
+    med_room = test['room_type'].map(
+        train.groupby('room_type')['log_price'].median()
+    )
+
+    return (
+        pred.fillna(med_room)
+        .fillna(train['log_price'].median())
+        .to_numpy()
+    )
+
+
+# --------------------------------------------------
+# Step 5 - Linear regression
+# --------------------------------------------------
+
+lin_model = Pipeline([
+    ('prep', preprocess),
+    ('model', LinearRegression())
+])
+
+lin_model.fit(X_train, y_train)
+
+
+# --------------------------------------------------
+# Step 6 - Random forest
+# --------------------------------------------------
+
+rf_pipe = Pipeline([
+    ('prep', preprocess),
+    ('model', RandomForestRegressor(
+        n_estimators=300,
+        random_state=SEED
+    ))
+])
+
+rf_grid = {
+    'model__max_depth': [None, 6, 10],
+    'model__min_samples_leaf': [1, 3, 5, 10],
+    'model__max_features': [0.5, 1.0]
+}
+
+rf_search = GridSearchCV(
+    rf_pipe,
+    rf_grid,
+    cv=cv_folds,
+    scoring='neg_mean_absolute_error',
+    n_jobs=-1
+)
+
+rf_search.fit(X_train, y_train)
+
+rf_model = rf_search.best_estimator_
+
+
+# --------------------------------------------------
+# Step 7 - Predictions on the test set
+# --------------------------------------------------
+
+global_pred = np.full(
+    len(test),
+    train['log_price'].median()
+)
+
+preds = {
+    'Global median': global_pred,
+    'Naive benchmark': naive_predict(train, test),
+    'Linear regression': lin_model.predict(X_test),
+    'Random forest': rf_model.predict(X_test)
+}
+
+
+# --------------------------------------------------
+# Step 8 - Evaluation metrics
+# --------------------------------------------------
+
+def get_metrics(name, log_true, log_pred, price_true):
+
+    abs_err = np.abs(np.exp(log_pred) - price_true)
+    pct_err = abs_err / price_true
+
+    return {
+        'Model': name,
+        'MAE (log price)': np.mean(np.abs(log_pred - log_true)),
+        'R² (log price)': r2_score(log_true, log_pred),
+        'Median error (CHF)': np.median(abs_err),
+        'Mean error (CHF)': np.mean(abs_err),
+        'Median error (%)': np.median(pct_err),
+        'Within ±20 % (share)': np.mean(pct_err <= 0.20)
+    }
+
+
+def results_table(preds, test):
+
+    rows = [
+        get_metrics(
+            name,
+            test['log_price'].to_numpy(),
+            p,
+            test['price'].to_numpy()
+        )
+        for name, p in preds.items()
+    ]
+
+    out = pd.DataFrame(rows).set_index('Model')
+
+    out['Gain vs naive (median error)'] = (
+        1 - out['Median error (CHF)'] /
+        out.loc['Naive benchmark', 'Median error (CHF)']
+    )
+
+    out['Gain vs naive (error in %)'] = (
+        1 - out['Median error (%)'] /
+        out.loc['Naive benchmark', 'Median error (%)']
+    )
+
+    out['Gain vs global median (error in %)'] = (
+        1 - out['Median error (%)'] /
+        out.loc['Global median', 'Median error (%)']
+    )
+
+    return out
+
+
+# --------------------------------------------------
+# Final output - Table 8
+# --------------------------------------------------
+
+fmt = {
+    'MAE (log price)': '{:.3f}',
+    'R² (log price)': '{:.3f}',
+    'Median error (CHF)': '{:.1f}',
+    'Mean error (CHF)': '{:.1f}',
+    'Median error (%)': '{:.1%}',
+    'Within ±20 % (share)': '{:.1%}',
+    'Gain vs naive (median error)': '{:.1%}',
+    'Gain vs naive (error in %)': '{:.1%}',
+    'Gain vs global median (error in %)': '{:.1%}'
+}
+
+t6 = results_table(preds, test)
+
+display(t6.style.format(fmt))
 
 ```
 
