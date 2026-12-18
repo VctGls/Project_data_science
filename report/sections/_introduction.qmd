@@ -1,5 +1,11 @@
 # Introduction
 
+## Overview and Motivation
+We chose this topic because we are direct users of the app ourselves. Geneva seemed particularly interesting to us because we know the region well and it combines international organizations, business travel, major events, and a very tight real estate market. It is also a popular tourist destination, therefore we have access to a large amount of data which makes the analysis interesting. Beyond personal interest, pricing and online reputation are central marketing questions for hosts and platforms, and short-term rentals are debated in Geneva because of their impact on housing.
+
+This project combines exploratory analyses, a predictive model, and text mining. The main objective is to study the Airbnb market in Geneva: price distribution, types of accommodations, geographic concentration by municipality, as well as ratings (exploratory data analysis and visualizations, including a map by municipality). One of the ultimate goals is to predict the nightly price of a listing from its characteristics. 
+
+
 ## Project Goals
 We chose this topic because we are direct users of the app ourselves. Geneva seemed particularly interesting to us because we know the region well and it combines international organizations, business travel, major events, and a very tight real estate market. It is also a popular tourist destination, therefore we have access to a large amount of data which makes the analysis interesting. Beyond personal interest, pricing and online reputation are central marketing questions for hosts and platforms, and short-term rentals are debated in Geneva because of their impact on housing.
 
@@ -37,16 +43,6 @@ This question started as an "accurate price forecast", then became a comparison 
 
 **Calendar file**: We dropped the "calendar" file, which we had planned to use to approximate demand. It only shows whether a night is available, not whether it was booked, so an unavailable night may simply be blocked by the host. As none of our research questions needed it, and its first cleaning (37,745 rows between 30 March and 30 April 2026) brought no useful information, we left it out of the final analysis.
 
-::: {.callout-important}
-## Research Question Quality
-
-Good research questions are:
-
-- **Specific**: Clearly defined and focused
-- **Measurable**: Can be answered with data
-- **Relevant**: Connected to the project goals
-- **Feasible**: Can be addressed with available data and methods
-:::
 
 ## Related Work
 
@@ -61,46 +57,3 @@ These studies also show that the choice of model matters when the goal is predic
 For the analysis of guest reviews (research question 2), previous work relies mainly on topic modelling. Sutherland and Kiatkawsin (2020) applied latent Dirichlet allocation to about one million Airbnb reviews of New York listings and extracted 43 topics, grouped into the general evaluation of the stay, location, characteristics of the accommodation and management by the host. They argue that sentiment scores alone are of limited use and place more emphasis on the topics discussed. These themes are a useful frame for our second research question, in which we compare the reviews of low-rated and high-rated listings. They also excluded non-English reviews using automatic language detection.Unlike them, we keep reviews in all languages, and use multilingual models to assign each sentence to a theme and to a sentiment. For sentiment, we use XLM-T, a multilingual language model trained on tweets and fine-tuned for sentiment analysis in eight languages (Barbieri, Espinosa Anke & Camacho-Collados, 2022).
 
 Our project applies this approach to Geneva, a small and expensive market that combines international organisations, business travel and tourism. It differs from the studies above in its data: we use a single price per listing, taken from the simulated bookings published by Inside Airbnb (2026), and restrict the sample to a window of about one month to limit seasonal effects. All analyses are implemented in Python with pandas and the plotting libraries presented in the course (McKinney, 2022; VanderPlas, 2016; Azizi, 2025).
-
-::: {.callout-tip}
-## Academic Citations Recommended
-
-Your Related Work section can have **more value when including academic papers (further evidence)** from peer-reviewed journals or conference proceedings, not just books or course materials. Use Google Scholar, university library databases, or specialized actuarial journals to find relevant papers.
-
-**Recommended sources:**
-
-- Academic journals (Insurance: Mathematics and Economics, ASTIN Bulletin, Journal of Risk and Insurance)
-- Conference papers (actuarial conferences, data science symposiums)
-- Working papers from researchers in your field
-
-**Citation example**: "@azizi2022realestate investigated multi-modal approaches to real estate rental price prediction, demonstrating that models combining tabular data with visual information (property images and satellite imagery) outperform traditional methods relying solely on structured features. Their supervised learning framework fused dedicated neural network branches for each data type, achieving superior performance on 11,105 Swiss rental listings." *(This reference is already in your `references.bib` file and can be cited as `@azizi2022realestate`)*
-:::
-
-::: {.callout-note}
-## Citing Sources
-
-Always cite your sources properly! In Quarto, use `@citation_key` syntax. The bibliography will be automatically generated from the `references.bib` file.
-
-**Example**: `@azizi2025dsas` renders as: @azizi2025dsas
-
-Add entries to `references.bib` in [BibTeX](https://www.bibtex.com/g/bibtex-format/) format for all sources you cite (every article normally generates BibTeX, otherwise search an online tool that does it).
-:::
-
-::: {.callout-warning}
-## Avoiding Plagiarism
-
-Make sure to cite all sources that informed your work, including:
-
-- Datasets (with URLs)
-- Methods or techniques from papers or tutorials
-- Code snippets adapted from online resources
-- Inspiration from existing analyses
-
-When in doubt, cite it!
-:::
-
-::: {.callout-caution}
-## Common Mistake
-
-Don't just list your research questions without context. Explain **why** each question matters and **how** it relates to your dataset and project goals.
-:::

@@ -1,6 +1,6 @@
 ---
 title: Data cleaning - listing
-jupyter: python314
+jupyter: python3
 ---
 ```{python}
 #| label: setup

@@ -1,0 +1,74 @@
+<script>
+
+console.log("Tab navigation script loaded successfully");
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    function navigateToReference(hash) {
+        if (!hash || hash === "#") return;
+
+        const target = document.getElementById(
+            decodeURIComponent(hash.substring(1))
+        );
+
+        if (!target) return;
+
+        // Identify all parent tab panels
+        const panels = [];
+        let parent = target;
+
+        while (parent) {
+            if (parent.classList.contains("tab-pane")) {
+                panels.unshift(parent);
+            }
+            parent = parent.parentElement;
+        }
+
+        // Activate the required tabs
+        panels.forEach(function (panel) {
+            const tab = Array.from(
+                document.querySelectorAll('[role="tab"]')
+            ).find(function (element) {
+                return element.getAttribute("aria-controls") === panel.id ||
+                       element.getAttribute("data-bs-target") === "#" + panel.id ||
+                       element.getAttribute("href") === "#" + panel.id;
+            });
+
+            if (tab && !panel.classList.contains("active")) {
+                tab.click();
+            }
+        });
+
+        // Scroll to the referenced figure or table
+        setTimeout(function () {
+            target.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        }, 350);
+    }
+
+    // Handle clicks on cross-references
+    document.addEventListener("click", function (event) {
+        const link = event.target.closest("a.quarto-xref");
+
+        if (!link) return;
+
+        const hash = link.getAttribute("href");
+
+        if (hash && hash.startsWith("#")) {
+            navigateToReference(hash);
+        }
+    });
+
+    // Handle direct navigation to a reference
+    window.addEventListener("hashchange", function () {
+        navigateToReference(window.location.hash);
+    });
+
+    if (window.location.hash) {
+        navigateToReference(window.location.hash);
+    }
+});
+
+</script>

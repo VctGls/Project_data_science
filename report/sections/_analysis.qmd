@@ -1,84 +1,6 @@
 # Methods
 
-::: {.callout-note}
-## When to Include This Section
-
-Include a Methods section if you:
-
-- Apply statistical models (linear regression, logistic regression, etc.)
-- Perform hypothesis testing
-- Use machine learning algorithms
-- Conduct advanced statistical analyses
-
-If your project is primarily exploratory (descriptive statistics and visualizations only), you can skip this section or keep it minimal.
-:::
-
-Outline the statistical methods or models selected, along with the rationale for their selection.
-
-**Important**: Don't just show model output, **explain your choices**:
-
-- **Why** did you choose this particular method?
-- **What** assumptions does it make, and do your data meet them?
-- **How** does this method help answer your research questions?
-
-```{python}
-# Temporary dummy dataset for preview purposes
-import numpy as np
-import pandas as pd
-
-np.random.seed(42)
-
-data_clean = pd.DataFrame({
-    "instructor": np.random.choice(
-        ["Instructor A", "Instructor B", "Instructor C"],
-        size=100
-    ),
-    "performance": np.random.normal(
-        loc=75,
-        scale=10,
-        size=100
-    )
-})
-```
-
-
-```{python}
-#| label: initial-analysis
-
-from sklearn.linear_model import LinearRegression
-import numpy as np
-import pandas as pd
-
-model = LinearRegression()
-
-# Prepare the data (using dummy variables for categorical instructor variable)
-X = np.array(pd.get_dummies(data_clean[["instructor"]], drop_first=True))
-y = np.array(data_clean["performance"])
-
-# Fit the model
-model.fit(X, y)
-
-print("=== Linear Regression Results ===")
-print(f"Coefficients: {model.coef_}")
-print(f"Intercept: {model.intercept_:.4f}")
-print(f"R-squared: {model.score(X, y):.4f}")
-```
-
-::: {.callout-important}
-## Interpretation is Essential!
-
-After showing model results, you **must interpret them**:
-
-**Example interpretation:**
-
-"The Poisson regression model identifies three significant predictors of insurance claim frequency. Vehicle age shows a positive coefficient (β = 0.08, p < 0.01), indicating that each additional year of vehicle age increases expected claims by approximately 8%. Driver age has a negative coefficient (β = -0.02, p < 0.001), meaning older drivers file fewer claims. The urban location dummy variable (β = 0.15, p < 0.05) suggests urban drivers have 15% higher claim rates than rural drivers.
-
-However, the model's pseudo-R² of 0.22 indicates that these predictors explain only 22% of claim variation. Unobserved factors like driving behavior, road conditions, and individual risk tolerance likely account for the remaining variation. This suggests that while demographic variables are useful for pricing, insurers should not rely solely on them for risk assessment."
-
-**Remember**: Model output without interpretation demonstrates technical skills but not understanding!
-:::
-
-## Research Question 1 - price drivers
+## Research Question 1 - Price drivers
 To answer our first research question, we estimate linear regressions (ordinary least squares, OLS) of the log price on the characteristics of the listings, grouped into three families: size (capacity, bedrooms, bathrooms), type (room type) and location (distance to the centre and municipality). We chose this method because it is the standard approach in studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and because, with the log of the price, its coefficients can be read as percentage effects on the price, all other characteristics being equal. Following the EDA, hotel rooms and shared rooms are grouped into an "other type" category, municipalities with fewer than 15 listings into an "other" category, and capacity and bedrooms are capped at 8 and 5. We do not include the number of beds, which is strongly correlated with capacity, nor review scores and host characteristics, which are only weakly related to the price (see EDA). The models are estimated on 1,220 listings, as the three listings with a missing number of bedrooms are excluded (see [Data section](#sec-data)).
 
 We compare the families with the R² of models that include each family separately, and we consider that a characteristic explains the price if its effect in the full model is significant at the 5 % level.
@@ -396,7 +318,7 @@ rf_search = GridSearchCV(
     rf_grid,
     cv=cv_folds,
     scoring='neg_mean_absolute_error',
-    n_jobs=-1
+    n_jobs=1
 )
 
 rf_search.fit(X_train, y_train)
