@@ -52,7 +52,7 @@ format:
     echo: false          # HIDE code completely in DOCX
   ##############################################################################
 
-jupyter: python3
+jupyter: python314
 abstract: |
   Mauvais jour
 execute: 

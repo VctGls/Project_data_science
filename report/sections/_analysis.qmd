@@ -148,11 +148,14 @@ Table 10 shows the results on the test set. Both models make smaller errors than
 
 ```{python}
 # RQ3 - Price prediction: final comparison table
+# This code was generated with the help of AI (Claude)
 
 import numpy as np
 import pandas as pd
 
-from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
+from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV, cross_val_score
+from sklearn.base import clone
+from scipy.stats import wilcoxon
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -160,6 +163,10 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import r2_score
 
+SEED = 42                  # fixed seed, so that the results can be reproduced
+THRESHOLD_ERROR = 0.25     # condition 1 : median absolute percentage error <= 25 %
+THRESHOLD_GAIN = 0.20      # condition 2 : median error at least 20 % lower than the naive benchmark
+RUN_EXTENSIONS = False     # optional step (interaction + gradient boosting), only if the first results are limited
 
 # --------------------------------------------------
 # Step 1 - Data preparation
@@ -188,9 +195,45 @@ def prepare(data):
 
     return out.reset_index(drop=True)
 
+def make_split(data, seed=SEED):
+    price_group = pd.qcut(data['log_price'], 5, labels=False).to_numpy()
+
+    groups = np.where(
+        data['host_id'].notna(),
+        data['host_id'],
+        -(np.arange(len(data)) + 1)
+    )
+
+    splitter = StratifiedGroupKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=seed
+    )
+
+    train_idx, test_idx = next(
+        splitter.split(data, price_group, groups)
+    )
+
+    return train_idx, test_idx, price_group, groups
+
+
+def make_cv_folds(price_group, groups, train_idx, seed=SEED):
+    splitter = StratifiedGroupKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=seed
+    )
+
+    return list(
+        splitter.split(
+            train_idx,
+            price_group[train_idx],
+            groups[train_idx]
+        )
+    )
 
 data_all = prepare(d)
-
+data_sans = prepare(d_sans)
 
 # --------------------------------------------------
 # Step 2 - Train / test split
@@ -318,7 +361,7 @@ rf_search = GridSearchCV(
     rf_grid,
     cv=cv_folds,
     scoring='neg_mean_absolute_error',
-    n_jobs=1
+    n_jobs=-1
 )
 
 rf_search.fit(X_train, y_train)
@@ -423,24 +466,229 @@ display(t6.style.format(fmt))
 
 **Without extreme prices.** When we remove the 1 % most expensive listings, the three methods give almost the same results (Table 11). This confirms that the models mainly improve the prediction of very expensive listings. For ordinary listings, room type and capacity already contain most of the useful information.
 
-```{Python}
+```{python}
+
+#| echo: false
+
+# Step 6 - Adequacy of the prediction
+cv_mae = {
+    'Linear regression': -cross_val_score(
+        lin_model, X_train, y_train,
+        cv=cv_folds,
+        scoring='neg_mean_absolute_error'
+    ).mean(),
+    'Random forest': -rf_search.best_score_
+}
+
+best = min(cv_mae, key=cv_mae.get)
+
+models_only = t6.drop(index=['Global median', 'Naive benchmark'])
+error_best = models_only.loc[best, 'Median error (%)']
+gain_best = models_only.loc[best, 'Gain vs naive (median error)']
+gain_best_pct = models_only.loc[best, 'Gain vs naive (error in %)']
+
+adequate = (
+    (error_best <= THRESHOLD_ERROR)
+    and (gain_best >= THRESHOLD_GAIN)
+)
+
+
+# Step 7 - Paired comparison between the two models
+def paired_comparison(log_true, pred_a, pred_b, hosts, n_boot=2000, seed=SEED):
+    """Bootstrap on hosts because listings from the same host are not independent."""
+
+    err_a = np.abs(pred_a - log_true)
+    err_b = np.abs(pred_b - log_true)
+    diff = err_a - err_b
+
+    df_d = pd.DataFrame({'host': np.asarray(hosts), 'diff': diff})
+    host_sum = df_d.groupby('host')['diff'].agg(['sum', 'count'])
+
+    rng = np.random.default_rng(seed)
+    n_h = len(host_sum)
+    idx = rng.integers(0, n_h, size=(n_boot, n_h))
+
+    boot = (
+        host_sum['sum'].to_numpy()[idx].sum(axis=1)
+        / host_sum['count'].to_numpy()[idx].sum(axis=1)
+    )
+
+    low, high = np.percentile(boot, [2.5, 97.5])
+    p_value = wilcoxon(diff).pvalue
+
+    return err_a.mean(), err_b.mean(), diff.mean(), low, high, p_value
+
+
+mae_lin, mae_rf, diff_mean, ci_low, ci_high, p_value = paired_comparison(
+    y_test.to_numpy(),
+    preds['Linear regression'],
+    preds['Random forest'],
+    test['host_id']
+)
+
+
+# Step 8 - Robustness to the train/test split
+rows = []
+
+for s in range(10):
+    tr_i, te_i, _, _ = make_split(data_all, seed=s)
+
+    tr = data_all.iloc[tr_i].reset_index(drop=True)
+    te = data_all.iloc[te_i].reset_index(drop=True)
+
+    lin_s = clone(lin_model).fit(tr[features], tr['log_price'])
+    rf_s = clone(rf_model).fit(tr[features], tr['log_price'])
+
+    t_s = results_table({
+        'Global median': np.full(len(te), tr['log_price'].median()),
+        'Naive benchmark': naive_predict(tr, te),
+        'Linear regression': lin_s.predict(te[features]),
+        'Random forest': rf_s.predict(te[features])
+    }, te)
+
+    best_s = t_s.drop(index='Naive benchmark')['Median error (%)'].idxmin()
+
+    rows.append({
+        'Split': s,
+        'MAE naive': t_s.loc['Naive benchmark', 'MAE (log price)'],
+        'MAE linear': t_s.loc['Linear regression', 'MAE (log price)'],
+        'MAE forest': t_s.loc['Random forest', 'MAE (log price)'],
+        'Best model': best_s,
+        'Median error (%) best': t_s.loc[best_s, 'Median error (%)'],
+        'Gain vs naive best': t_s.loc[best_s, 'Gain vs naive (median error)']
+    })
+
+t_splits = pd.DataFrame(rows).set_index('Split')
+
+t_splits['Both conditions met'] = (
+    (t_splits['Median error (%) best'] <= THRESHOLD_ERROR)
+    & (t_splits['Gain vs naive best'] >= THRESHOLD_GAIN)
+)
+
+
+# Step 9 - Robustness to extreme prices
+def run_pipeline(data, seed=SEED):
+    """Split, tuning and evaluation on a given table of listings."""
+
+    tr_i, te_i, pg, grp = make_split(data, seed)
+
+    tr = data.iloc[tr_i].reset_index(drop=True)
+    te = data.iloc[te_i].reset_index(drop=True)
+
+    folds = make_cv_folds(pg, grp, tr_i, seed)
+
+    lin = clone(lin_model).fit(tr[features], tr['log_price'])
+
+    search = GridSearchCV(
+        clone(rf_pipe),
+        rf_grid,
+        cv=folds,
+        scoring='neg_mean_absolute_error',
+        n_jobs=-1
+    )
+
+    search.fit(tr[features], tr['log_price'])
+
+    predictions = {
+        'Global median': np.full(len(te), tr['log_price'].median()),
+        'Naive benchmark': naive_predict(tr, te),
+        'Linear regression': lin.predict(te[features]),
+        'Random forest': search.best_estimator_.predict(te[features])
+    }
+
+    return results_table(predictions, te), predictions, te
+
+
+t6_sans, preds_sans, test_sans = run_pipeline(data_sans)
+
+
+# Final table - comparison between the two samples
+main_models = [
+    'Naive benchmark',
+    'Linear regression',
+    'Random forest'
+]
+
+t7 = pd.concat(
+    {
+        'All listings': t6.loc[main_models],
+        'Without the 1% most expensive': t6_sans.loc[main_models]
+    },
+    names=['Sample']
+)
+
+display(t7.style.format(fmt))
+
 ```
 
 **Where do the models make mistakes?** Figure 14 compares predicted and actual prices. For most listings, the points are spread around the diagonal, but the most expensive listings are strongly underestimated by both models. Errors are larger for private rooms (in % of the price) and for very large listings, but some groups contain only a few listings (Annex A3). The largest errors mostly concern expensive entire homes (Annex A4).
 
-```{Python}
+```{python}
+# Step 10 - Predicted vs observed log price on the test set
+#report - Figure 14
+fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True)
+lims = [min(y_test.min(), min(p.min() for p in preds.values())) - 0.1,
+        max(y_test.max(), max(p.max() for p in preds.values())) + 0.1]
+for ax, name in zip(axes, ['Linear regression', 'Random forest']):
+    ax.scatter(y_test, preds[name], alpha=0.4, s=14, color='#4C72B0')
+    ax.plot(lims, lims, color='black', linestyle='--', label='Perfect prediction')
+    ax.set_title(name)
+    ax.set_xlabel('Observed log(price in CHF)')
+    ax.set_ylabel('Predicted log(price in CHF)')
+    ax.legend()
+fig.suptitle('Predicted vs observed log price (test set)')
+plt.tight_layout()
+plt.show()
 ```
 
 **Which characteristics matter most?** To find out which characteristics the models rely on, we shuffle one group of variables at a time and measure how much the error increases (Figure 15, details in Annex A5). The ranking is the same for both models and the same as in RQ1: size matters most, then room type, then location. The random forest also shows that the price rises with capacity up to about six guests and then stays stable (Figure A6). However, taking these non-linear effects into account does not clearly improve the predictions.
 
-```{Python}
+```{python}
+# Step 11 - Which characteristics matter for the prediction ? Permutation importance on the test set
+# We shuffle a variable (or a family of variables together) and measure how much the error increases :
+# the more the error increases, the more the model relies on this variable.
+families = {'Size': ['accommodates', 'bedrooms', 'bathrooms'],
+            'Room type': ['room_type'],
+            'Location': ['dist_center_km', 'commune_grp']}
+
+def family_importance(model, X, y, families, n_repeats=30, seed=SEED):
+    rng = np.random.default_rng(seed)
+    base = np.mean(np.abs(model.predict(X) - y))
+    rows = []
+    for fam, cols in families.items():
+        increases = []
+        for _ in range(n_repeats):
+            Xp = X.copy()
+            perm = rng.permutation(len(X))
+            for c in cols:                              # same shuffle for all the columns of the family
+                Xp[c] = X[c].to_numpy()[perm]
+            increases.append(np.mean(np.abs(model.predict(Xp) - y)) - base)
+        rows.append({'Family': fam, 'Increase in MAE (log price)': np.mean(increases), 'Std': np.std(increases)})
+    return pd.DataFrame(rows).set_index('Family')
+
+imp_rf = family_importance(rf_model, X_test, y_test, families)
+imp_lin = family_importance(lin_model, X_test, y_test, families)
+
+#report - Figure 15
+imp = pd.DataFrame({'Random forest': imp_rf['Increase in MAE (log price)'],
+                    'Linear regression': imp_lin['Increase in MAE (log price)']}).sort_values('Random forest');
+ax = imp.plot.barh(figsize=(8, 4), color=['#4C72B0', '#DD8452'])
+ax.set_xlabel('Increase in MAE (log price) when the family is shuffled')
+ax.set_ylabel('Family of variables')
+ax.set_title('Importance of the families of variables (test set)')
+plt.tight_layout()
+plt.show()
+
 ```
 
 ### Possible improvements 
 Can a different set of variables improve the prediction? Our initial model uses all the characteristics of RQ1. We also tested three other sets of variables, each adding one element to the previous one:
-- **Subset 1**: size and room type. It keeps only the characteristics that clearly explain the price in RQ1 (Table 7): capacity, bedrooms, bathrooms and room type.
-- **Subset 2:** subset 1 + distance to the centre. It adds location, measured by the distance to Cornavin station, but not the municipality. In RQ1, most municipalities did not differ significantly from the commune of Geneva.
-- **Subset 3**: subset 2 + amenities. It adds the number of amenities and six selected amenities (see Data section), which previous studies identify as a price determinant (Chang & Li, 2021).
+
+* **Subset 1**: size and room type. It keeps only the characteristics that clearly explain the price in RQ1 (Table 7): capacity, bedrooms, bathrooms and room type.
+
+* **Subset 2:** subset 1 + distance to the centre. It adds location, measured by the distance to Cornavin station, but not the municipality. In RQ1, most municipalities did not differ significantly from the commune of Geneva.
+
+* **Subset 3**: subset 2 + amenities. It adds the number of amenities and six selected amenities (see Data section), which previous studies identify as a price determinant (Chang & Li, 2021).
 
 As for the initial model, each subset is estimated on the training set, the random forest is tuned by cross-validation, and the subsets are compared on the training data before looking at the test set.
 
@@ -448,7 +696,95 @@ Results. With subset 1, both models perform about as well as the naive benchmark
 
 However, the improvement remains modest. On the test set, the best model according to cross-validation, the random forest with amenities, still meets only the first condition, and its gain over the benchmark stays well below our 20 % threshold (Table 12). With amenities, the linear regression and the random forest perform very similarly. Our conclusion is therefore unchanged: the prediction is not good enough according to our criteria.
 
-```{Python}
+```{python}
+
+#| echo: false
+
+# Step 14 - Comparison of models with different subsets of variables
+
+# Add amenities to the train and test sets
+amen = d.set_index('id')[amen_features]
+
+train_a = train.merge(amen, left_on='id', right_index=True, how='left')
+test_a = test.merge(amen, left_on='id', right_index=True, how='left')
+
+# Define the three subsets of variables
+size = ['accommodates', 'bedrooms', 'bathrooms']
+
+subsets = {
+    'Subset 1 (size + room type)': (size, ['room_type']),
+    'Subset 2 (+ distance)': (size + ['dist_center_km'], ['room_type']),
+    'Subset 3 (+ amenities)': (size + ['dist_center_km'] + amen_features, ['room_type'])
+}
+
+# Initial models for comparison
+preds_sub = {
+    'Global median': preds['Global median'],
+    'Naive benchmark': preds['Naive benchmark'],
+    'Linear - Initial model': preds['Linear regression'],
+    'Forest - Initial model': preds['Random forest']
+}
+
+# Store cross-validation results
+cv_rows = [{
+    'Subset': 'Initial model (Table 8)',
+    'CV MAE linear (log price)': cv_mae['Linear regression'],
+    'CV MAE forest (log price)': cv_mae['Random forest']
+}]
+
+# Estimate models for each subset
+for name, (num_s, cat_s) in subsets.items():
+
+    cols = num_s + cat_s
+
+    prep_s = ColumnTransformer([
+        ('num', 'passthrough', num_s),
+        ('cat', OneHotEncoder(handle_unknown='ignore'), cat_s)
+    ])
+
+    # Linear regression
+    lin_s = Pipeline([
+        ('prep', prep_s),
+        ('model', LinearRegression())
+    ]).fit(train_a[cols], y_train)
+
+    # Random forest with cross-validation
+    rf_s = GridSearchCV(
+        Pipeline([
+            ('prep', prep_s),
+            ('model', RandomForestRegressor(n_estimators=300, random_state=SEED))
+        ]),
+        rf_grid,
+        cv=cv_folds,
+        scoring='neg_mean_absolute_error',
+        n_jobs=-1
+    ).fit(train_a[cols], y_train)
+
+    # Predictions on the test set
+    preds_sub[f'Linear - {name}'] = lin_s.predict(test_a[cols])
+    preds_sub[f'Forest - {name}'] = rf_s.best_estimator_.predict(test_a[cols])
+
+    # Cross-validation MAE on the training set
+    lin_cv_s = -cross_val_score(
+        lin_s,
+        train_a[cols],
+        y_train,
+        cv=cv_folds,
+        scoring='neg_mean_absolute_error'
+    ).mean()
+
+    cv_rows.append({
+        'Subset': name,
+        'CV MAE linear (log price)': lin_cv_s,
+        'CV MAE forest (log price)': -rf_s.best_score_
+    })
+
+
+# Final comparison table
+t_sub = results_table(preds_sub, test)
+
+display(t_sub.style.format(fmt))
+
 ```
 
 ### Answer to Research Question 3

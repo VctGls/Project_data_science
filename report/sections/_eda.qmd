@@ -249,11 +249,20 @@ display(t4.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
                          'Median price per person (CHF)': '{:.1f}'}, na_rep=''))
 ```
 
+## Mann-Whitney test
+
+```{python}
+main = df_EDA[df_EDA['room_type'].isin(['Entire home/apt', 'Private room'])]
+e = main.loc[main['room_type'] == 'Entire home/apt', 'log_price']
+p = main.loc[main['room_type'] == 'Private room', 'log_price']
+print("Mann-Whitney (entire home/apt vs private room) :", mannwhitneyu(e, p))
+```
+
 :::
 
 The Geneva market is dominated by two types of accommodation (@tbl-eda-room-type-summary): 800 entire homes or apartments (65%) and 415 private rooms (34%), while hotel rooms (2) and shared rooms (6) are marginal. 
 
-@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more.
+@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more. This gap is highly significant (Mann-Whitney test, p < 0.001). We use this non-parametric test, which compares ranks rather than means, because prices are strongly skewed.
 
 Part of this gap reflects size, since entire homes usually host more guests. When we compare only listings for 2 to 4 guests, the gap shrinks to 44% (median of 165 CHF against 114.5 CHF) but remains large. This premium may reflect the of privacy: an entire home offers exclusive use of the kitchen and bathroom, which may matter for families and business travellers. @fig-eda-price-by-room-type (right) adds a nuance: per guest, both types cost almost the same (median of 66.8 CHF for entire homes and 68.5 CHF for private rooms), which suggests that a large part of the price gap comes from the number of guests accommodated.
 
@@ -295,15 +304,13 @@ print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_per
 
 :::
 
-Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 848 of the 1,223 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 CHF in Thônex and 53.2 CHF in Lancy to 69.0 CHF in Carouge and 69.3 CHF in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. 
+Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 848 of the 1,223 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 CHF in Thônex and 53.2 CHF in Lancy to 69.0 CHF in Carouge and 69.3 CHF in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. Wheteher these differences remain once size and room type are taken into account is tested in the RQ1 **cf table 7**
 
 Finally, we compared listings according to the host’s status. The superhost badge is awarded by Airbnb to hosts who meet criteria of high ratings and reliability, and could act as a quality signal allowing higher prices.
 
 Superhosts manage 260 of the 1,223 listings (21%), and their median price is 160.8 CHF against 143.0 CHF for other hosts, about 12% more. This difference is not explained by size, since the median listing has 2 guests and 1 bedroom in both groups. However, the prices of the two groups overlap widely, so this gap may not be meaningful, and the difference is not statistically significant (Mann-Whitney test, p = 0.087).
 
-#### Statistical Test
-
-Because prices are strongly skewed, we used non-parametric tests, which compare ranks rather than means. The price gap between entire homes and private rooms is highly significant (Mann-Whitney test, p < 0.001), while the gap between superhosts and other hosts is not (p = 0.087). For municipalities, the significance of the differences is assessed in the regression, which also controls for size and room type (**Table 7**).
+#### Amenities
 
 We also looked at amenities, which previous studies identify as a price determinant (Chang & Li, 2021). Listings with each of the six selected amenities have higher median prices than those without, the largest gap being for dishwashers (**Annex A7**). However, part of this gap probably reflects size, as these amenities are more common in larger entire homes. The total number of amenities is only weakly related to the price (Spearman correlation of 0.19). We test whether amenities improve the prediction of prices in the third research question.
 
