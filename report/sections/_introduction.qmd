@@ -39,7 +39,7 @@ This question started as an "accurate price forecast", then became a comparison 
 
 **Other changes**:
 
-**Data**: To make prices comparable, we kept only the listings whose simulated stay ends by 30 April 2026 (1,223 listings), and we added a few variables that proved useful: the price per person, the distance to Cornavin station and amenities (see Data section).
+**Data**: To make prices comparable, we kept only the listings whose simulated stay ends by 30 April 2026 (1,223 listings), and we added a few variables that proved useful: the price per person, the distance to Cornavin station and amenities (see [Data section](#sec-data)).
 
 **Calendar file**: We dropped the "calendar" file, which we had planned to use to approximate demand. It only shows whether a night is available, not whether it was booked, so an unavailable night may simply be blocked by the host. As none of our research questions needed it, and its first cleaning (37,745 rows between 30 March and 30 April 2026) brought no useful information, we left it out of the final analysis.
 

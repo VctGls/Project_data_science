@@ -969,7 +969,7 @@ plt.show()
 ```
 :::
 
-@tbl-review-score-statistics shows that ratings are concentrated between 4 and 5 (overall rating: median of 4.82), which leaves little variation between listings. The few ratings below 4 probably rely on very few reviews and are therefore not part of the standards. Consequently, a mark of 4 is already regarded as a very poor mark. As we can see in @fig-overall-review-scores and @fig-fig-review-score-boxplots, the standard is heavily skewed to the left. This is also a factor to bear in mind.
+@tbl-review-score-statistics shows that ratings are concentrated between 4 and 5 (overall rating: median of 4.82), which leaves little variation between listings. The few ratings below 4 probably rely on very few reviews and are therefore not part of the standards. Consequently, a mark of 4 is already regarded as a very poor mark. As we can see in @fig-overall-review-scores and @fig-review-score-boxplots, the standard is heavily skewed to the left. This is also a factor to bear in mind.
 
 
 ## Final Cleaned Datasets

@@ -1,9 +1,9 @@
-# EDA
-The aim of this exploratory analysis is twofold. First, it aims to understand how nightly prices are distributed in Geneva and which listing characteristics are associated with them, as a first answer to our first research question: To what extent do size, room type and location explain differences in nightly prices between Airbnb listings in Geneva, and which of these three groups of characteristics explains the most? We combine visualisations, summary statistics and correlations, and interpret the results in light of the hedonic pricing approach used in previous studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and of the specific features of the Geneva market. Where relevant, we compare our observations with previous studies of Airbnb prices and reviews. 
+# EDA {#sec-eda}
+The aim of this exploratory analysis is threefold. First, it aims to understand how nightly prices are distributed in Geneva and which listing characteristics are associated with them, as a first answer to our first research question: Which characteristics best explain Airbnb nightly prices in Geneva: size, room type or location? We combine visualisations, summary statistics and correlations, and interpret the results in light of the hedonic pricing approach used in previous studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and of the specific features of the Geneva market.
 
-As our work so far has focused mainly on the listings dataset, the EDA of the reviews and, therefore, our analysis is not as advanced for this dataset. We still managed to find some interesting elements that we describe below. In particular, we were able to describe how the reviews differ from each other (for example in their languages) and which aspects of the stay they most frequently mention ( measured by the number of sentences and the share of words per topic). This provides some first elements to answer subquestion 2.
+Second, it prepares our third research question, which compares methods to predict the nightly price. The choices made here, such as using the log of the price and keeping capacity rather than the number of beds, also apply to the prediction models.
 
-As in the rest of the report, the numbers in this section are computed by the code cells placed after each paragraph.
+Third, it explores the reviews: in which languages they are written and which aspects of the stay guests mention most often, measured by the number of sentences and the share of words per theme. This prepares our second research question, which analyses what guests praise and criticise, and whether this differs for low-rated listings.
 
 ::: {.callout-tip}
 ## Exploratory Data Analysis (EDA) Purpose
@@ -135,45 +135,6 @@ The box plots in @fig-eda-price-boxplots confirm the presence of extreme values:
 ### Bivariate Analysis
 Our univariate analysis in @fig-price-distribution and @fig-eda-price-boxplots revealed a strongly skewed price distribution, which we analyse on a log scale. We now examine how the price varies with the characteristics of the listings: size, type of accommodation, location and host status.
 
-::: {.callout-tip}
-## How to Reference Figures
-
-Use `@fig-label` syntax to reference figures in your text. Quarto automatically numbers them and creates clickable links.
-
-**Examples with figures in this template:**
-
-- `@fig-performance-dist` → See @fig-performance-dist for details
-- `@fig-correlation-matrix` → As shown in @fig-correlation-matrix
-- `@tbl-anova-test` → The ANOVA results in @tbl-anova-test
-
-**Why reference figures?**
-
-1. Automatic numbering (updates if you reorder)
-2. Clickable links in HTML output
-3. Professional academic writing standard
-4. Helps readers find the relevant visualization
-
-**Example usage in text:**
-
-"The distribution shown in @fig-performance-dist indicates..."
-
-"As seen in @fig-correlation-matrix, there is a strong positive correlation..."
-:::
-
-::: {.callout-important}
-## Plot Quality Requirements
-
-Every plot in your report should have:
-
-✓ **Clear title** that explains what's being shown  
-✓ **Labeled axes** with units when applicable  
-✓ **Legend** if multiple groups/series are shown  
-✓ **Appropriate color scheme** (colorblind-friendly)  
-✓ **Proper sizing** (readable text, not too small/large)  
-✓ **Figure caption** using `fig-cap` option  
-
-**Poor plots = Poor grades!** Take time to make your visualizations publication-quality.
-:::
 #### Grouped Comparison
 
 ```{python}
@@ -252,6 +213,8 @@ display(t4.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
 ## Mann-Whitney test
 
 ```{python}
+#| label: tbl-eda-mann-whitney-test
+#| tbl-cap: "Mann-Whitney test results for entire home or appartment vs private room"
 main = df_EDA[df_EDA['room_type'].isin(['Entire home/apt', 'Private room'])]
 e = main.loc[main['room_type'] == 'Entire home/apt', 'log_price']
 p = main.loc[main['room_type'] == 'Private room', 'log_price']
@@ -262,7 +225,7 @@ print("Mann-Whitney (entire home/apt vs private room) :", mannwhitneyu(e, p))
 
 The Geneva market is dominated by two types of accommodation (@tbl-eda-room-type-summary): 800 entire homes or apartments (65%) and 415 private rooms (34%), while hotel rooms (2) and shared rooms (6) are marginal. 
 
-@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more. This gap is highly significant (Mann-Whitney test, p < 0.001). We use this non-parametric test, which compares ranks rather than means, because prices are strongly skewed.
+@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more. This gap is highly significant (@tbl-eda-mann-whitney-test, Mann-Whitney test, p < 0.001). We use this non-parametric test, which compares ranks rather than means, because prices are strongly skewed.
 
 Part of this gap reflects size, since entire homes usually host more guests. When we compare only listings for 2 to 4 guests, the gap shrinks to 44% (median of 165 CHF against 114.5 CHF) but remains large. This premium may reflect the of privacy: an entire home offers exclusive use of the kitchen and bathroom, which may matter for families and business travellers. @fig-eda-price-by-room-type (right) adds a nuance: per guest, both types cost almost the same (median of 66.8 CHF for entire homes and 68.5 CHF for private rooms), which suggests that a large part of the price gap comes from the number of guests accommodated.
 
@@ -622,7 +585,7 @@ This approach has several limits. First, the categories were chosen by us, so an
 
 1. **Prices are strongly right-skewed**: the nightly price has a median of 148 CHF, a mean of 213 CHF and a maximum of 15,977 CHF (skewness of 24.0), as shown in @fig-price-distribution, @fig-eda-price-boxplots and @tbl-summary-statistics. On the log scale, the distribution becomes approximately bell-shaped.
    
-   **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see Data section), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (**Tables 7 and 11**). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
+   **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see [Data section](#sec-data)), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (**Tables 7 and 11**). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
 
 2. **Size is the main driver of price**:  Capacity is the characteristic most strongly correlated with the price (0.60, @fig-eda-spearman-correlations), and the price generally rises with the number of guests, bedrooms and bathrooms (@fig-eda-price-by-size).
    
@@ -630,7 +593,7 @@ This approach has several limits. First, the categories were chosen by us, so an
 
 3. **The type of accommodation has its own effect**: Entire homes cost about 68% more than private rooms, and still 44% more at comparable capacity (@fig-eda-price-by-room-type, @tbl-eda-room-type-summary).
    
-   **Interpretation**: this premium may reflect the value of privacy. Since part of the gap is due to size, room type and size must be analysed together, which the regression model allows (see Analysis).
+   **Interpretation**: this premium may reflect the value of privacy. Since part of the gap is due to size, room type and size must be analysed together, which the regression model allows (see [Modeling section](#sec-modeling)).
 
 4. **Location seems to matter little at first sight**: Median prices per guest vary only modestly between municipalities (@fig-eda-price-by-municipality), and the correlation between price and distance to the centre is weak (−0.08), with prices only slightly lower beyond about 3 km (@fig-eda-price-distance-scatter and @fig-eda-price-distance-boxplots).
    - Strong positive correlation between Experience and Salary
@@ -643,43 +606,3 @@ This approach has several limits. First, the categories were chosen by us, so an
 
    
    **Interpretation**: because ratings are inflated and concentrated near the top of the scale (Zervas et al., 2021), they distinguish little between listings. This motivates our second research question, which looks at the content of reviews rather than at the scores.
-
-::: {.callout-warning}
-## Common Mistakes in Interpretation
-
-**Observation (not interpretation):** "The histogram shows a normal distribution."  
-**Why it's insufficient:** This only describes what you see - it's an observation, not an interpretation. You need to explain what it *means* and *why it matters*.
-
-**Good interpretation (observation + story):** "The histogram shows a normal distribution (mean = 0.90, sd = 0.05), which indicates consistent performance across students. This pattern validates the use of parametric statistical tests in our subsequent analysis. The tight distribution suggests the assessment was well-calibrated, effectively distinguishing between ability levels without ceiling or floor effects that would compress scores."
-
-**Remember:** 
-
-- **Observation** = What you see in the data/plot
-- **Interpretation** = The story behind it - what it means, why it matters, what implications it has
-- **Always do both!** State the observation, then interpret its significance.
-:::
-
-::: {.callout-warning}
-## Common Mistake: Not Referencing Figures
-
-**Bad:** "The histogram shows a normal distribution."  
-**Good:** "As shown in @fig-performance-dist, the histogram reveals a normal distribution."
-
-**Why?**
-
-- Helps readers locate the relevant visualization
-- Creates professional, academic-style writing
-- Enables automatic figure numbering and links
-:::
-
-::: {.callout-tip}
-## From EDA to Analysis
-
-Use your EDA findings to:
-
-- **Refine research questions** based on observed patterns
-- **Select appropriate statistical methods** based on data distributions
-- **Identify variables** for inclusion in models
-- **Justify transformations** (e.g., log transform for skewed data)
-- **Set expectations** for what you might find in formal analysis
-:::

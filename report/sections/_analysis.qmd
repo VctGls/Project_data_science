@@ -1,7 +1,7 @@
-# Methods
+# Modeling {#sec-modeling}
 
 ## Research Question 1 - Price drivers
-To answer our first research question, we estimate linear regressions (ordinary least squares, OLS) of the log price on the characteristics of the listings, grouped into three families: size (capacity, bedrooms, bathrooms), type (room type) and location (distance to the centre and municipality). We chose this method because it is the standard approach in studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and because, with the log of the price, its coefficients can be read as percentage effects on the price, all other characteristics being equal. Following the EDA, hotel rooms and shared rooms are grouped into an "other type" category, municipalities with fewer than 15 listings into an "other" category, and capacity and bedrooms are capped at 8 and 5. We do not include the number of beds, which is strongly correlated with capacity, nor review scores and host characteristics, which are only weakly related to the price (see EDA). The models are estimated on 1,220 listings, as the three listings with a missing number of bedrooms are excluded (see [Data section](#sec-data)).
+To answer our first research question, we estimate linear regressions (ordinary least squares, OLS) of the log price on the characteristics of the listings, grouped into three families: size (capacity, bedrooms, bathrooms), type (room type) and location (distance to the centre and municipality). We chose this method because it is the standard approach in studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and because, with the log of the price, its coefficients can be read as percentage effects on the price, all other characteristics being equal. Following the EDA, hotel rooms and shared rooms are grouped into an "other type" category, municipalities with fewer than 15 listings into an "other" category, and capacity and bedrooms are capped at 8 and 5. We do not include the number of beds, which is strongly correlated with capacity, nor review scores and host characteristics, which are only weakly related to the price (see [EDA section](#sec-eda)). The models are estimated on 1,220 listings, as the three listings with a missing number of bedrooms are excluded (see [Data section](#sec-data)).
 
 We compare the families with the R² of models that include each family separately, and we consider that a characteristic explains the price if its effect in the full model is significant at the 5 % level.
 
@@ -107,7 +107,7 @@ We checked that these results are reliable. When we remove the 1 % most expensiv
 Size is what explains the nightly price the most, followed by room type. Location plays a much smaller role, although distance to the centre has a significant effect once size is taken into account. Our model still leaves about half of the price differences unexplained, which suggests that other factors we do not observe, such as the quality of the listing or its view, also play a role.
 
 ### Limitations
-* the regression shows associations, not causal effects: for example, larger listings may also be better equipped or better located.
+* The regression shows associations, not causal effects: for example, larger listings may also be better equipped or better located.
 * Location is measured only by the distance to Cornavin station and the municipality. Distances to the lake or to tourist attractions, and the spatial dependence between listings (Gyódi & Nawaro, 2021), are not taken into account.
 
 ## Research Question 2 - Reviews 
@@ -125,8 +125,7 @@ To assess the quality of this automatic classification, we checked 50 random sen
 ```{python}
 ```
 
-### Differences for low-rated listings
-Low-rated listings receive about twice as many negative sentences as the others (Table 9). The difference is significant for seven themes: cleanliness, bathrooms, check-in, amenities, bedrooms, host and noise (all p < 0.001, so they remain significant even when accounting for the ten tests). It is not significant for location, value for money and the stay in general. The overall difference is the most reliable result, since it depends only on the sentiment. The differences by theme should be read with more caution, especially for bedrooms, which partly contains general comments.
+**Does this differ for low-rated listings ?** Low-rated listings receive about twice as many negative sentences as the others (Table 9). The difference is significant for seven themes: cleanliness, bathrooms, check-in, amenities, bedrooms, host and noise (all p < 0.001, so they remain significant even when accounting for the ten tests). It is not significant for location, value for money and the stay in general. The overall difference is the most reliable result, since it depends only on the sentiment. The differences by theme should be read with more caution, especially for bedrooms, which partly contains general comments.
 
 ### Answer to Research Question 2
 Guests mainly praise their host, the comfort of the accommodation and its location, and mainly criticise noise, bathrooms and check-in. Low-rated listings clearly receive more criticism overall. Although the classification by theme is imperfect, this criticism mainly concerns the accommodation itself and its management, such as cleanliness, bathrooms, check-in and amenities, rather than its location or its price. Combined with RQ1, this suggests that location matters little in Geneva both for prices and for ratings.
@@ -137,7 +136,7 @@ Guests mainly praise their host, the comfort of the accommodation and its locati
 * Ratings and reviews come from the same guests, so our results show which problems accompany low ratings, not what causes them.
 
 ## Research Question 3 -  Which method best predicts the nightly price?
-We try to predict the (log) nightly price using the characteristics from RQ1: size (capacity, bedrooms, bathrooms), room type and location (distance to the centre and municipality). We use the same 1,220 listings as in RQ1. In a second step, we also test other sets of variables, including amenities (see “Can a different set of variables improve the prediction?”).
+We try to predict the (log) nightly price using the characteristics from RQ1: size (capacity, bedrooms, bathrooms), room type and location (distance to the centre and municipality). We use the same 1,220 listings as in RQ1. In a second step, we also test other sets of variables, including amenities (see under [Possible improvements](#sec-possible-improvements)).
 
 We compare three ways of predicting the price. The first is a naive benchmark: for each listing, we take the median price of similar listings (same room type and same capacity group). The second is the linear regression from RQ1. The third is a random forest, a more flexible model that can capture non-linear effects without us having to specify them. The EDA suggests that such effects exist: for example, the price rises with capacity only up to about six guests (Figure 3). Testing a flexible model therefore gives the characteristics their best chance: if even the random forest does not clearly beat the benchmark, the limit comes from the available variables rather than from the model. The settings of the random forest (such as the depth of the trees) are chosen by testing several combinations on the training data only, using 5-fold cross-validation. We also report a global median, which gives the same price to every listing, as a basic reference.
 
@@ -681,14 +680,14 @@ plt.show()
 
 ```
 
-### Possible improvements 
+### Possible improvements {#sec-possible-improvements}
 Can a different set of variables improve the prediction? Our initial model uses all the characteristics of RQ1. We also tested three other sets of variables, each adding one element to the previous one:
 
 * **Subset 1**: size and room type. It keeps only the characteristics that clearly explain the price in RQ1 (Table 7): capacity, bedrooms, bathrooms and room type.
 
 * **Subset 2:** subset 1 + distance to the centre. It adds location, measured by the distance to Cornavin station, but not the municipality. In RQ1, most municipalities did not differ significantly from the commune of Geneva.
 
-* **Subset 3**: subset 2 + amenities. It adds the number of amenities and six selected amenities (see Data section), which previous studies identify as a price determinant (Chang & Li, 2021).
+* **Subset 3**: subset 2 + amenities. It adds the number of amenities and six selected amenities (see [Data section](#sec-data)), which previous studies identify as a price determinant (Chang & Li, 2021).
 
 As for the initial model, each subset is estimated on the training set, the random forest is tuned by cross-validation, and the subsets are compared on the training data before looking at the test set.
 
