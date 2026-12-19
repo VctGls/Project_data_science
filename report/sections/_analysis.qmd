@@ -140,10 +140,10 @@ We try to predict the (log) nightly price using the characteristics from RQ1: si
 
 We compare three ways of predicting the price. The first is a naive benchmark: for each listing, we take the median price of similar listings (same room type and same capacity group). The second is the linear regression from RQ1. The third is a random forest, a more flexible model that can capture non-linear effects without us having to specify them. The EDA suggests that such effects exist: for example, the price rises with capacity only up to about six guests (Figure 3). Testing a flexible model therefore gives the characteristics their best chance: if even the random forest does not clearly beat the benchmark, the limit comes from the available variables rather than from the model. The settings of the random forest (such as the depth of the trees) are chosen by testing several combinations on the training data only, using 5-fold cross-validation. We also report a global median, which gives the same price to every listing, as a basic reference.
 
-Before running the models, we set two conditions to decide whether the prediction is good enough: (1) the median error of the best model must be at most 25 % of the price, and (2) its median error in CHF must be at least 20 % lower than that of the naive benchmark. The two adequacy conditions are pragmatic thresholds, not values taken from the literature, since there is no universal standard for what counts as an adequate price prediction. We chose them before running the models. A median error above 25 % of the price (for example about 40 CHF on a listing at 160 CHF) would make the prediction of little use for comparing or setting prices, whereas a threshold as low as 10 % would be unrealistic with only size, room type and location. The 20 % gain over the naive benchmark is meant to require a clear improvement over a simple rule, and it is well above the variation of the gain between splits (standard deviation of 6.1 points, Annex A2). These values remain a matter of judgement, and other reasonable choices would be possible. However, the main conclusion does not depend on them: the average gain over the benchmark is only 6.8 %, so the second condition would still not be met with a more lenient threshold such as 10 % (Annex A2). Even with amenities, the gain of the best model according to cross-validation (the random forest) stays just below this level (Table 12).
+Before running the models, we set two conditions to decide whether the prediction is good enough: (1) the median error of the best model must be at most 25 % of the price, and (2) its median error in $ must be at least 20 % lower than that of the naive benchmark. The two adequacy conditions are pragmatic thresholds, not values taken from the literature, since there is no universal standard for what counts as an adequate price prediction. We chose them before running the models. A median error above 25 % of the price (for example about 40 $ on a listing at 160 $) would make the prediction of little use for comparing or setting prices, whereas a threshold as low as 10 % would be unrealistic with only size, room type and location. The 20 % gain over the naive benchmark is meant to require a clear improvement over a simple rule, and it is well above the variation of the gain between splits (standard deviation of 6.1 points, Annex A2). These values remain a matter of judgement, and other reasonable choices would be possible. However, the main conclusion does not depend on them: the average gain over the benchmark is only 6.8 %, so the second condition would still not be met with a more lenient threshold such as 10 % (Annex A2). Even with amenities, the gain of the best model according to cross-validation (the random forest) stays just below this level (Table 12).
 
 ### Prediction accuracy
-Table 10 shows the results on the test set. Both models make smaller errors than the naive benchmark on average, mainly because they do better on the very expensive listings. However, for a typical listing, their error in CHF is about the same as that of the benchmark. The random forest is the most precise in percentage of the price, with a median error of about 23 %. The benchmark itself already performs well, because room type and capacity explain a large part of the price.
+Table 10 shows the results on the test set. Both models make smaller errors than the naive benchmark on average, mainly because they do better on the very expensive listings. However, for a typical listing, their error in $ is about the same as that of the benchmark. The random forest is the most precise in percentage of the price, with a median error of about 23 %. The benchmark itself already performs well, because room type and capacity explain a large part of the price.
 
 ```{python}
 # RQ3 - Price prediction: final comparison table
@@ -398,8 +398,8 @@ def get_metrics(name, log_true, log_pred, price_true):
         'Model': name,
         'MAE (log price)': np.mean(np.abs(log_pred - log_true)),
         'R² (log price)': r2_score(log_true, log_pred),
-        'Median error (CHF)': np.median(abs_err),
-        'Mean error (CHF)': np.mean(abs_err),
+        'Median error ($)': np.median(abs_err),
+        'Mean error ($)': np.mean(abs_err),
         'Median error (%)': np.median(pct_err),
         'Within ±20 % (share)': np.mean(pct_err <= 0.20)
     }
@@ -420,8 +420,8 @@ def results_table(preds, test):
     out = pd.DataFrame(rows).set_index('Model')
 
     out['Gain vs naive (median error)'] = (
-        1 - out['Median error (CHF)'] /
-        out.loc['Naive benchmark', 'Median error (CHF)']
+        1 - out['Median error ($)'] /
+        out.loc['Naive benchmark', 'Median error ($)']
     )
 
     out['Gain vs naive (error in %)'] = (
@@ -444,8 +444,8 @@ def results_table(preds, test):
 fmt = {
     'MAE (log price)': '{:.3f}',
     'R² (log price)': '{:.3f}',
-    'Median error (CHF)': '{:.1f}',
-    'Mean error (CHF)': '{:.1f}',
+    'Median error ($)': '{:.1f}',
+    'Mean error ($)': '{:.1f}',
     'Median error (%)': '{:.1%}',
     'Within ±20 % (share)': '{:.1%}',
     'Gain vs naive (median error)': '{:.1%}',
@@ -459,7 +459,7 @@ display(t6.style.format(fmt))
 
 ```
 
-**Is the prediction good enough?** The best model according to cross-validation is the random forest. It meets the first condition (an error of 23 %, below 25 %), but not the second: its median error in CHF is not lower than that of the benchmark. According to our criteria, the prediction is therefore not good enough.
+**Is the prediction good enough?** The best model according to cross-validation is the random forest. It meets the first condition (an error of 23 %, below 25 %), but not the second: its median error in $ is not lower than that of the benchmark. According to our criteria, the prediction is therefore not good enough.
 
 **Random forest or linear regression?** On the test set, the two models make almost the same errors, and the difference between them is not significant (its 95 % confidence interval contains zero). Because the test set is small, we repeated the whole evaluation with 10 different splits (Annex A2). The random forest does slightly better in 7 splits out of 10, but the difference is always small, and both conditions are met in only 1 split out of 10.
 
@@ -632,8 +632,8 @@ for ax, name in zip(axes, ['Linear regression', 'Random forest']):
     ax.scatter(y_test, preds[name], alpha=0.4, s=14, color='#4C72B0')
     ax.plot(lims, lims, color='black', linestyle='--', label='Perfect prediction')
     ax.set_title(name)
-    ax.set_xlabel('Observed log(price in CHF)')
-    ax.set_ylabel('Predicted log(price in CHF)')
+    ax.set_xlabel('Observed log(price in $)')
+    ax.set_ylabel('Predicted log(price in $)')
     ax.legend()
 fig.suptitle('Predicted vs observed log price (test set)')
 plt.tight_layout()

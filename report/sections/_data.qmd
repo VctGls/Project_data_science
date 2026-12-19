@@ -202,9 +202,9 @@ All transformations were applied in Python (pandas) and can be re-run from the r
 #### Listings Dataset
 First of all, we kept only the columns strictly necessary for our project in order to minimise the size of our dataset, given that it is very large. So, from the initial 90 columns in the 'listings' dataset, we kept only the following 24 columns: 'id', 'hosts_time_as_host_years', 'hosts_time_as_host_months', 'host_is_superhost', 'neighbourhood_cleansed', 'latitude', 'longitude', 'room_type', 'accommodates', 'bathrooms', 'bedrooms', 'beds', 'amenities', 'price', 'price_quote_checkin_date', 'price_quote_checkout_date', 'number_of_reviews', 'review_scores_rating', 'review_scores_accuracy', 'review_scores_cleanliness', 'review_scores_checkin', 'review_scores_communication', 'review_scores_location' and 'review_scores_value'.
 
-There are several reasons why all these columns were removed. Firstly, some of them were empty or almost empty. Secondly, some columns contained information that was already included elsewhere. Finally, we arbitrarily decided to retain only columns that we considered relevant to the analysis.
+We removed the other 66 columns for several reasons. Firstly, some of them were empty or almost empty. Secondly, some columns contained information that was already included elsewhere. Finally, we arbitrarily decided to retain only columns that we considered relevant to the analysis.
 
-The first necessary step was to retain the booking simulations carried out in March or April and which had a price listed. We then retained only the columns mentioned above. And finally, we had to adjust the format of certain columns to make them suitable for analysis. The first filters can be found in the code tab above, whilst the reformatting of columns and values can be found in the 'Spotting Mistakes and Missing Data' section.
+The first necessary step was to retain the booking simulations carried out in March or April and which had a price listed. We then retained only the columns mentioned above. And finally, we had to adjust the format of certain columns to make them suitable for analysis. The first filters can be found in the code tab above, whilst the reformatting of columns and values can be found in the [Spotting Mistakes and Missing Data](#sec-spotting-mistakes-and-missing-data) section.
 
 ```{python}
 #| label: tbl-listings-checkin-month
@@ -293,10 +293,10 @@ df_reviews_essentials = df_reviews[['listing_id',
                                     'comments']]
 ```
 
-To process the data, we simply had to convert the 'date' column to the correct format, remove any null or unusable comments, and retain only the comments associated with the properties included in the final version of the 'listings' dataframe. These transformations can be found in the 'Spotting Mistakes and Missing Data' section.
+To process the data, we simply had to convert the 'date' column to the correct format, remove any null or unusable comments, and retain only the comments associated with the properties included in the final version of the 'listings' dataframe. These transformations can be found in the [Spotting Mistakes and Missing Data](#sec-spotting-mistakes-and-missing-data) section.
 
 
-### Spotting Mistakes and Missing Data
+### Spotting Mistakes and Missing Data {#sec-spotting-mistakes-and-missing-data}
 
 #### Listings Dataset
 ```{python}
@@ -553,8 +553,6 @@ display(Markdown(
 
 
 ### Listing Anomalies and Outliers
-Before outling any anomalies or outliers of the 'listings' dataframe, we chose not to consider any raw comment as outliers so that we can gather as many comments as possible, even though they might be very short or very long. However, we did set some parameters in our vectorisation but they do not remove any raw comments. The anomalies and outliers analysis of the 'listings' dataframe can be found below.
-
 #### Price Variables
 
 ::: {.panel-tabset}
@@ -593,8 +591,8 @@ display(price_stats.style.format("{:.2f}"))
 fig, axes = plt.subplots(2, 2, figsize=(12, 7))
 
 variables = [
-    ('price', 'Price per night (CHF)'),
-    ('price_per_person', 'Price per person per night (CHF)'),
+    ('price', 'Price per night ($)'),
+    ('price_per_person', 'Price per person per night ($)'),
     ('log_price', 'Log-transformed price'),
     ('log_price_per_person', 'Log-transformed price per person')
 ]
@@ -688,7 +686,7 @@ display(
 )
 ```
 
-@tbl-highest-price-per-person shows the ten most expensive listings. They are all entire homes, for example 15,977 for 8 guests, 5,726 for an apartment of 2 guests with one bedroom, and 3,900 for 6 guests. These figures may seem high, but we have made the assumption that all the values in the dataset are correct. We cannot arbitrarily remove columns simply because we believe them to be incorrect. However, we are mindful of these outliers and may, on occasion, exclude the most expensive 1% from our analysis.
+@tbl-highest-price-per-person shows the ten most expensive listings. They are all entire homes, for example 15,977 for 8 guests, 5,726 for an apartment of 2 guests with one bedroom, and 3,900 for 6 guests. These figures may seem high, but we have made the assumption that all the values in the dataset are correct. We cannot arbitrarily remove listings simply because we believe them to be incorrect. However, we are mindful of these outliers and may, on occasion, exclude the most expensive 1% from our analysis.
 
 #### Stay Duration Variables
 
@@ -823,7 +821,7 @@ plt.show()
 ```
 :::
 
-As shown by the breakdown in @tbl-room-type-summary, it is impossible to assess the quality of the data for 'Private rooms' and 'Hotel rooms' given their small number. However, as these accommodation options are available to rent, they must be taken into account. In any case, the very low median price per person for 'Private rooms' and the very high median price for 'Hotel rooms' do seem to make sense.
+As shown by the breakdown in @tbl-room-type-summary, it is impossible to assess the quality of the data for 'Shared rooms' and 'Hotel rooms' given their small number. However, as these accommodation options are available to rent, they must be taken into account. In any case, the very low median price per person for 'Private rooms' and the very high median price for 'Hotel rooms' do seem to make sense.
 
 #### Municipality Variables
 

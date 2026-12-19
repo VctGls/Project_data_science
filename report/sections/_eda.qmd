@@ -5,41 +5,10 @@ Second, it prepares our third research question, which compares methods to predi
 
 Third, it explores the reviews: in which languages they are written and which aspects of the stay guests mention most often, measured by the number of sentences and the share of words per theme. This prepares our second research question, which analyses what guests praise and criticise, and whether this differs for low-rated listings.
 
-::: {.callout-tip}
-## Exploratory Data Analysis (EDA) Purpose
-
-The goal of EDA is to:
-
-1. **Understand** the structure and patterns in your data
-2. **Identify** relationships between variables
-3. **Detect** anomalies, outliers, and data quality issues
-4. **Generate** hypotheses for further analysis
-5. **Choose** appropriate statistical methods
-
-Good EDA combines **visualizations** + **summary statistics** + **domain knowledge**.
-:::
-
-::: {.callout-important}
-## Interpretation is Key!
-
-**Creating plots is only half the work.** The most important part of EDA is **interpreting** what your visualizations reveal about the data.
-
-For **every plot** you create, you must:
-
-- **Describe** what the plot shows (patterns, trends, distributions)
-- **Explain** why these patterns matter for your research questions
-- **Connect** findings to your project goals and domain context
-- **Justify** subsequent analysis decisions based on these insights
-
-**A plot without interpretation is meaningless.** Your grade depends heavily on the quality of your interpretations, not just the number of plots you create.
-:::
-
 ## EDA - Listings
 
 ### Univariate Analysis
 We first examine the price variables individually to understand their distribution, central tendency and spread.
-
-_Examine each variable individually to understand its distribution, central tendency, and spread._
 
 ::: {.panel-tabset}
 
@@ -60,14 +29,14 @@ axes[0].set(title='Nightly price', xlabel='Price per night ($)', ylabel='Number 
 
 sns.histplot(df_EDA['log_price'], bins=40, ax=axes[1])
 med = df_EDA['log_price'].median()
-axes[1].axvline(med, color='red', linestyle='--', label=f"Median ({np.exp(med):.0f} CHF)")
+axes[1].axvline(med, color='red', linestyle='--', label=f"Median ({np.exp(med):.0f} $)")
 axes[1].set(title='Log of nightly price', xlabel='log(price in $)', ylabel='Number of listings')
 axes[1].legend()
 
 sns.histplot(df_EDA['log_price_per_person'], bins=40, ax=axes[2])
 med_pp = df_EDA['log_price_per_person'].median()
-axes[2].axvline(med_pp, color='red', linestyle='--', label=f"Median ({np.exp(med_pp):.0f} CHF)")
-axes[2].set(title='Log of price per person', xlabel='log(price per person in CHF)', ylabel='Number of listings')
+axes[2].axvline(med_pp, color='red', linestyle='--', label=f"Median ({np.exp(med_pp):.0f} $)")
+axes[2].set(title='Log of price per person', xlabel='log(price per person in $)', ylabel='Number of listings')
 axes[2].legend()
 
 plt.tight_layout()
@@ -80,11 +49,11 @@ plt.show()
 #| executionInfo: {status: ok, timestamp: 1796563814430, user_tz: -60, elapsed: 350, user: {displayName: Romain Sandoz, userId: '06534288905423430991'}}
 #| colab: {base_uri: https://localhost:8080/, height: 269}
 #| label: tbl-summary-statistics
-#| tbl-cap: "Summary statistics of the main variables (1,223 listings; ratings available for 971 listings)"
+#| tbl-cap: "Summary statistics of the main variables (1,220 listings; ratings available for 970 listings)"
 
 # Report - Table 3
-vars_t3 = {'price': 'Nightly price (CHF)',
-           'price_per_person': 'Price per person (CHF)',
+vars_t3 = {'price': 'Nightly price ($)',
+           'price_per_person': 'Price per person ($)',
            'accommodates': 'Capacity (guests)',
            'bedrooms': 'Bedrooms',
            'bathrooms': 'Bathrooms',
@@ -112,24 +81,24 @@ display(t3.style.format('{:,.2f}').format('{:,.0f}', subset=['N']))
 # Report - Figure 2
 fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
 sns.boxplot(x=df_EDA['price'], ax=axes[0], color='lightsteelblue')
-axes[0].set(title='Nightly price', xlabel='Price per night (CHF)')
+axes[0].set(title='Nightly price', xlabel='Price per night ($)')
 sns.boxplot(x=df_EDA['log_price'], ax=axes[1], color='lightsteelblue')
-axes[1].set(title='Log of nightly price', xlabel='log(price in CHF)')
+axes[1].set(title='Log of nightly price', xlabel='log(price in $)')
 plt.tight_layout()
 plt.show()
 ```
 
 :::
 
-@fig-price-distribution (left) shows that the nightly price is strongly right-skewed: almost all listings are compressed into the first bars of the histogram (75% cost less than 211 CHF and 99% less than 1,035 CHF), but a handful reach several thousand francs. This long right tail suggests that a small luxury segment coexists with a large mass of standard offers. In Geneva, this segment may serve the international and high-income clientele attracted by international organisations and major events. Taking the logarithm (@fig-price-distribution, centre) produces a much more symmetric, bell-shaped distribution. We therefore use the log of the price in the rest of the analysis: it limits the influence of extreme values and allows the effects of characteristics to be read as percentage changes, as is usual in hedonic price models.
+@fig-price-distribution (left) shows that the nightly price is strongly right-skewed: almost all listings are compressed into the first bars of the histogram (75% cost less than 211 $ and 99% less than 1,035 $), but a handful reach several thousand francs. This long right tail suggests that a small luxury segment coexists with a large mass of standard offers. In Geneva, this segment may serve the international and high-income clientele attracted by international organisations and major events. Taking the logarithm (@fig-price-distribution, centre) produces a much more symmetric, bell-shaped distribution. We therefore use the log of the price in the rest of the analysis: it limits the influence of extreme values and allows the effects of characteristics to be read as percentage changes, as is usual in hedonic price models.
 
 Because larger accommodations are naturally more expensive, we also computed the price per person, shown in log form in @fig-price-distribution (right), which allows municipalities and room types to be compared independently of the size of the listings.
 
-@tbl-summary-statistics confirms these patterns. The typical listing is small: the median capacity is 2 guests and the median number of bedrooms is 1. The median nightly price is 148 CHF and half of the listings cost between 107 and 211 CHF, but the mean (213 CHF) is well above the median because of a few very expensive listings, and the maximum reaches 15,977 CHF. The median price per person is 68 CHF, with half of the listings between 51 and 91 CHF per person. Ratings are very high and concentrated, with a median of 4.82 out of 5.
+@tbl-summary-statistics confirms these patterns. The typical listing is small: the median capacity is 2 guests and the median number of bedrooms is 1. The median nightly price is 148 $ and half of the listings cost between 107 and 211 $, but the mean (213 $) is well above the median because of a few very expensive listings, and the maximum reaches 15,977 $. The median price per person is 68 $, with half of the listings between 51 and 91 $ per person. Ratings are very high and concentrated, with a median of 4.82 out of 5.
 
 The skewness values point in the same direction: the nightly price (24.0) and the price per person (18.7) are extremely right-skewed, capacity is moderately right-skewed (2.5), and the overall rating is strongly left-skewed (−3.9), as most listings are rated close to the maximum of 5.
 
-The box plots in @fig-eda-price-boxplots confirm the presence of extreme values: on the raw scale (left), the box is compressed near zero and many listings appear as outliers above the upper whisker, the most extreme reaching 15,977 CHF. On the log scale (right), the distribution is much more balanced and only a few listings remain outside the whiskers. As discussed in the Data section, these extreme prices are not all errors, but they are not representative of the Geneva market so using the logarithm limits their influence.
+The box plots in @fig-eda-price-boxplots confirm the presence of extreme values: on the raw scale (left), the box is compressed near zero and many listings appear as outliers above the upper whisker, the most extreme reaching 15,977 $. On the log scale (right), the distribution is much more balanced and only a few listings remain outside the whiskers. As discussed in the Data section, these extreme prices are not all errors, but they are not representative of the Geneva market so using the logarithm limits their influence.
 
 
 ### Bivariate Analysis
@@ -147,7 +116,7 @@ fig, axes = plt.subplots(1, 3, figsize=(15, 4))
 for ax, var in zip(axes, ['accommodates', 'bedrooms', 'bathrooms']):
     sns.boxplot(data=df_EDA, x=var, y='log_price', ax=ax, color='lightsteelblue')
     ax.set_title(f"Log price by {var}")
-    ax.set_ylabel('log(price in CHF)')
+    ax.set_ylabel('log(price in $)')
     ax.set_xlabel({'accommodates': 'Capacity (guests)', 'bedrooms': 'Number of bedrooms', 'bathrooms': 'Number of bathrooms'}[var])
 plt.tight_layout()
 plt.show()
@@ -157,7 +126,7 @@ In @fig-eda-price-by-size, we wanted to examine the link between the price and t
 
 The increase is most regular for capacity, from 1 to about 6 guests, after which prices level off. Listings with 0 and 1 bedroom have similar prices, probably because listings with 0 bedrooms are mostly studios. The pattern is noisier for bathrooms, which include half-bathrooms (a toilet without shower), and the lowest prices are found for listings with half a bathroom, probably rooms without a private bathroom.
 
-Beyond about 8 guests or 5 bedrooms, very few listings fall into each category, so their medians are not reliable. One listing for 16 guests is even priced at about 50 CHF, which suggests a shared room or an error. This leads us to cap capacity at 8 guests and bedrooms at 5 in the models.
+Beyond about 8 guests or 5 bedrooms, very few listings fall into each category, so their medians are not reliable. One listing for 16 guests is even priced at about 50 $, which suggests a shared room or an error. This leads us to cap capacity at 8 guests and bedrooms at 5 in the models.
 
 ::: {.panel-tabset}
 
@@ -175,11 +144,11 @@ fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
 # Boxplot 1
 sns.boxplot(data=df_EDA, x='room_type', y='log_price', order=ordre1, color='lightsteelblue', ax=axes[0])
-axes[0].set(title="Log price by room type", xlabel='Room type', ylabel='log(price in CHF)')
+axes[0].set(title="Log price by room type", xlabel='Room type', ylabel='log(price in $)')
 
 # Boxplot 2
 sns.boxplot(data=df_EDA, x='room_type', y='log_price_per_person', order=ordre1, color='lightsteelblue', ax=axes[1])
-axes[1].set(title="Log price per person by room type", xlabel='Room type', ylabel='log(price per person in CHF)')
+axes[1].set(title="Log price per person by room type", xlabel='Room type', ylabel='log(price per person in $)')
 
 plt.tight_layout()
 plt.show()
@@ -200,14 +169,14 @@ t4 = (df_EDA.groupby('room_type', observed=True)
       .sort_values('Listings', ascending=False))
 t4.index = t4.index.astype(str)
 t4.insert(1, 'Share (%)', t4['Listings'] / t4['Listings'].sum() * 100)
-t4 = t4.rename(columns={'median_price': 'Median price (CHF)',
-                        'median_pp': 'Median price per person (CHF)'})
+t4 = t4.rename(columns={'median_price': 'Median price ($)',
+                        'median_pp': 'Median price per person ($)'})
 t4.loc['Total'] = [t4['Listings'].sum(), 100, np.nan, np.nan]
 t4.index.name = 'Room type'
 
 display(t4.style.format({'Listings': '{:,.0f}', 'Share (%)': '{:.1f}',
-                         'Median price (CHF)': '{:.1f}',
-                         'Median price per person (CHF)': '{:.1f}'}, na_rep=''))
+                         'Median price ($)': '{:.1f}',
+                         'Median price per person ($)': '{:.1f}'}, na_rep=''))
 ```
 
 ## Mann-Whitney test
@@ -223,11 +192,11 @@ print("Mann-Whitney (entire home/apt vs private room) :", mannwhitneyu(e, p))
 
 :::
 
-The Geneva market is dominated by two types of accommodation (@tbl-eda-room-type-summary): 800 entire homes or apartments (65%) and 415 private rooms (34%), while hotel rooms (2) and shared rooms (6) are marginal. 
+The Geneva market is dominated by two types of accommodation (@tbl-eda-room-type-summary): 798 entire homes or apartments (65%) and 414 private rooms (34%), while hotel rooms (2) and shared rooms (6) are marginal. 
 
-@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 CHF against 102 CHF for a private room, about 68% more. This gap is highly significant (@tbl-eda-mann-whitney-test, Mann-Whitney test, p < 0.001). We use this non-parametric test, which compares ranks rather than means, because prices are strongly skewed.
+@fig-eda-price-by-room-type (left) shows that entire homes are clearly more expensive: their median price is 171.5 $ against 102 $ for a private room, about 68% more. This gap is highly significant (@tbl-eda-mann-whitney-test, Mann-Whitney test, p < 0.001). We use this non-parametric test, which compares ranks rather than means, because prices are strongly skewed.
 
-Part of this gap reflects size, since entire homes usually host more guests. When we compare only listings for 2 to 4 guests, the gap shrinks to 44% (median of 165 CHF against 114.5 CHF) but remains large. This premium may reflect the of privacy: an entire home offers exclusive use of the kitchen and bathroom, which may matter for families and business travellers. @fig-eda-price-by-room-type (right) adds a nuance: per guest, both types cost almost the same (median of 66.8 CHF for entire homes and 68.5 CHF for private rooms), which suggests that a large part of the price gap comes from the number of guests accommodated.
+Part of this gap reflects size, since entire homes usually host more guests. When we compare only listings for 2 to 4 guests, the gap shrinks to 44% (median of 165 $ against 114.5 $) but remains large. This premium may reflect the value of privacy: an entire home offers exclusive use of the kitchen and bathroom, which may matter for families and business travellers. @fig-eda-price-by-room-type (right) adds a nuance: per guest, both types cost almost the same (median of 66.8 $ for entire homes and 68.5 $ for private rooms), which suggests that a large part of the price gap comes from the number of guests accommodated.
 
 ::: {.panel-tabset}
 
@@ -252,7 +221,7 @@ plt.figure(figsize=(12, 5))
 sns.boxplot(data=df_EDA_top, x='commune_label', y='log_price_per_person', order=ordre2, color='lightsteelblue')
 plt.xticks(rotation=30, ha='right')
 plt.title("Log price per person by municipality (municipalities with at least 15 listings)")
-plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in CHF)')
+plt.xlabel('Municipality (number of listings)'); plt.ylabel('log(price per person in $)')
 plt.tight_layout()
 plt.show()
 ```
@@ -267,11 +236,11 @@ print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_per
 
 :::
 
-Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 848 of the 1,223 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 CHF in Thônex and 53.2 CHF in Lancy to 69.0 CHF in Carouge and 69.3 CHF in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. Wheteher these differences remain once size and room type are taken into account is tested in the RQ1 **cf table 7**
+Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 846 of the 1,220 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 $ in Thônex and 53.2 $ in Lancy to 69.0 $ in Carouge and 69.3 $ in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. Whether these differences remain once size and room type are taken into account is tested in the RQ1 **cf table 7**
 
 Finally, we compared listings according to the host’s status. The superhost badge is awarded by Airbnb to hosts who meet criteria of high ratings and reliability, and could act as a quality signal allowing higher prices.
 
-Superhosts manage 260 of the 1,223 listings (21%), and their median price is 160.8 CHF against 143.0 CHF for other hosts, about 12% more. This difference is not explained by size, since the median listing has 2 guests and 1 bedroom in both groups. However, the prices of the two groups overlap widely, so this gap may not be meaningful, and the difference is not statistically significant (Mann-Whitney test, p = 0.087).
+Superhosts manage 260 of the 1,220 listings (21%), and their median price is 160.8 $ against 143.0 $ for other hosts, about 12% more. This difference is not explained by size, since the median listing has 2 guests and 1 bedroom in both groups. However, the prices of the two groups overlap widely, so this gap may not be meaningful, and the difference is not statistically significant (Mann-Whitney test, p = 0.087).
 
 #### Amenities
 
@@ -287,7 +256,7 @@ We also looked at amenities, which previous studies identify as a price determin
 # Report - Figure 7
 sns.scatterplot(data=df_EDA, x='review_scores_rating', y='log_price', alpha=0.4)
 plt.title("Log price vs overall rating")
-plt.xlabel('Overall rating (1–5)'); plt.ylabel('log(price in CHF)')
+plt.xlabel('Overall rating (1–5)'); plt.ylabel('log(price in $)')
 plt.show()
 ```
 
@@ -374,7 +343,7 @@ sns.regplot(
 ax.set_title("Log price vs distance to center (km)")
 ax.set(
     xlabel='Distance to Cornavin station (km)',
-    ylabel='log(price in CHF)'
+    ylabel='log(price in $)'
 )
 
 plt.tight_layout()
@@ -385,7 +354,7 @@ plt.show()
 #sns.regplot(data=df_geo, x='dist_center_km', #y='log_price_per_person', lowess=True,
             #scatter_kws={'alpha': 0.3, 's': 12}, line_kws={'color': 'red'}, ax=axes[0])
 #axes[0].set_title("Log price_per_person vs distance to center (km)")
-#axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in CHF)')
+#axes[0].set(xlabel='Distance to Cornavin station (km)', ylabel='log(price per person in $)')
 
 ```
 
@@ -408,7 +377,7 @@ sns.boxplot(
 
 plt.title("Log price by distance band (km)")
 plt.xlabel('Distance to Cornavin station (km)')
-plt.ylabel('log(price in CHF)')
+plt.ylabel('log(price in $)')
 
 plt.tight_layout()
 plt.show()
@@ -484,7 +453,7 @@ communes.boundary.plot(ax=plt.gca(), color='black', linewidth=0.8, alpha=0.8)
 
 # Ajouter les logements Airbnb
 sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
-plt.colorbar(sc, label='log(price in CHF)')
+plt.colorbar(sc, label='log(price in $)')
 
 # Ajouter la gare Cornavin
 plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
@@ -515,7 +484,7 @@ plt.show()
 
 # Ajouter les logements Airbnb
 #sc = plt.scatter(df_geo['longitude'], df_geo['latitude'], c=df_geo['log_price_per_person'], cmap='viridis', vmin=lo, vmax=hi, s=15, alpha=0.7)
-#plt.colorbar(sc, label='log(price per person in CHF)')
+#plt.colorbar(sc, label='log(price per person in $)')
 
 # Ajouter la gare Cornavin
 #plt.scatter(lon0, lat0, marker='*', s=250, color='red', label='Cornavin station')
@@ -540,9 +509,9 @@ print("Spearman with log_price_per_person :", round(df_geo[['dist_center_km', 'l
 
 ::: 
 
-Since the municipality distinguishes little between listings, we also computed the straight-line distance from each listing to Cornavin station, Geneva’s main railway station, using the listings’ coordinates. Listings are concentrated close to the centre: the median distance is 1.6 km and 75% of listings are less than 3.1 km away. Overall, distance is only weakly related to the price (Spearman correlation of −0.08). The smoothed trend in @fig-eda-price-distance-scatter (left) is flat up to about 2 km, then declines slightly between 2 and 5 km, where prices are roughly 20% lower than in the centre, and flattens again beyond, where listings are too few for the trend to be reliable. The distance bands in @fig-eda-price-distance-scatter (right) show the same pattern: the median price is stable up to 3 km and lower beyond, although the bands further than 5 km contain few listings. We focus on the total price, the variable explained in our regression model; the price per person shows a similar slight decline with distance.
+Since the municipality distinguishes little between listings, we also computed the straight-line distance from each listing to Cornavin station, Geneva’s main railway station, using the listings’ coordinates. Listings are concentrated close to the centre: the median distance is 1.6 km and 75% of listings are less than 3.1 km away. Overall, distance is only weakly related to the price (Spearman correlation of −0.08). The smoothed trend in @fig-eda-price-distance-scatter is flat up to about 2 km, then declines slightly between 2 and 5 km, where prices are roughly 20% lower than in the centre, and flattens again beyond, where listings are too few for the trend to be reliable. The distance bands in @fig-eda-price-distance-boxplots show the same pattern: the median price is stable up to 3 km and lower beyond, although the bands further than 5 km contain few listings. We focus on the total price, the variable explained in our regression model; the price per person shows a similar slight decline with distance.
 
-@fig-eda-price-distance-scatter also shows a vertical cluster of listings at about 3.5 km, which probably corresponds to a single building with several listings, such as serviced apartments. The map in @fig-eda-price-distance-boxplots confirms that expensive and cheap listings are mixed both in the centre and in the outskirts. The municipality borders also show that most listings are located in the commune of Geneva and in the neighbouring municipalities (Carouge, Lancy, Vernier and Grand-Saconnex).
+@fig-eda-price-distance-scatter also shows a vertical cluster of listings at about 3.5 km, which probably corresponds to a single building with several listings, such as serviced apartments. The map in @fig-eda-price-map confirms that expensive and cheap listings are mixed both in the centre and in the outskirts. The municipality borders also show that most listings are located in the commune of Geneva and in the neighbouring municipalities (Carouge, Lancy, Vernier and Grand-Saconnex).
 
 This weak link can be explained by the specific features of Geneva: the territory is small and well served by public transport, so most listings are within easy reach of the centre, the lake and the international organisations. However, a weak simple correlation does not necessarily mean that location does not matter: if listings further from the centre are also larger, their size could offset a lower price for location. The regression in the Analysis section confirms this: once size and room type are taken into account, distance has a significant negative effect (**Table 7**). Finally, the coordinates published by Inside Airbnb are slightly shifted to protect hosts’ privacy, which adds some noise to the distance.
 
@@ -583,7 +552,7 @@ This approach has several limits. First, the categories were chosen by us, so an
 
 ## Key Findings
 
-1. **Prices are strongly right-skewed**: the nightly price has a median of 148 CHF, a mean of 213 CHF and a maximum of 15,977 CHF (skewness of 24.0), as shown in @fig-price-distribution, @fig-eda-price-boxplots and @tbl-summary-statistics. On the log scale, the distribution becomes approximately bell-shaped.
+1. **Prices are strongly right-skewed**: the nightly price has a median of 148 $, a mean of 213 $ and a maximum of 15,977 $ (skewness of 24.0), as shown in @fig-price-distribution, @fig-eda-price-boxplots and @tbl-summary-statistics. On the log scale, the distribution becomes approximately bell-shaped.
    
    **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see [Data section](#sec-data)), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (**Tables 7 and 11**). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
 
@@ -596,9 +565,6 @@ This approach has several limits. First, the categories were chosen by us, so an
    **Interpretation**: this premium may reflect the value of privacy. Since part of the gap is due to size, room type and size must be analysed together, which the regression model allows (see [Modeling section](#sec-modeling)).
 
 4. **Location seems to matter little at first sight**: Median prices per guest vary only modestly between municipalities (@fig-eda-price-by-municipality), and the correlation between price and distance to the centre is weak (−0.08), with prices only slightly lower beyond about 3 km (@fig-eda-price-distance-scatter and @fig-eda-price-distance-boxplots).
-   - Strong positive correlation between Experience and Salary
-   - Moderate positive correlation  between Experience and Performance
-   - Weak correlation between Age and Performance
    
    **Interpretation**: Geneva is a small, well-connected territory, which may reduce the value of a central location. However, a simple correlation does not take the other characteristics of the listings into account, so this result should be interpreted with caution.
 
