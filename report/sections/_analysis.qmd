@@ -360,7 +360,7 @@ rf_search = GridSearchCV(
     rf_grid,
     cv=cv_folds,
     scoring='neg_mean_absolute_error',
-    n_jobs=-1
+    n_jobs=1
 )
 
 rf_search.fit(X_train, y_train)
@@ -583,7 +583,7 @@ def run_pipeline(data, seed=SEED):
         rf_grid,
         cv=folds,
         scoring='neg_mean_absolute_error',
-        n_jobs=-1
+        n_jobs=1
     )
 
     search.fit(tr[features], tr['log_price'])
@@ -756,7 +756,7 @@ for name, (num_s, cat_s) in subsets.items():
         rf_grid,
         cv=cv_folds,
         scoring='neg_mean_absolute_error',
-        n_jobs=-1
+        n_jobs=1
     ).fit(train_a[cols], y_train)
 
     # Predictions on the test set

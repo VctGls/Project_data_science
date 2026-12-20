@@ -363,7 +363,7 @@ results += (
 display(Markdown(results))
 ```
 
-252 of our observations do not have review_scores. Given that this number is quite large and the scores are not central to our analysis, we have decided to retain these observations. We are, however, mindful that this may have a potential impact on the quality of our analysis. As for the 3 missing bedrooms, we have chosen to remove these rows, as doing so will not significantly affect the interpretability of our analyses. Regarding the 11 missing beds, this variable will be used very rarely, so we have decided to keep the rows. Furthermore, as it is difficult to imagine a property without a bed, these are likely to be errors.
+252 of our observations do not have review_scores. Given that this number is quite large and the scores are not central to our analysis, we have decided to retain these observations. We are, however, mindful that this may have a potential impact on the quality of our analysis. As for the 3 missing bedrooms, we have chosen to remove these rows, as doing so will not significantly affect the interpretability of our analyses. Regarding the 11 missing beds, this variable will be used very rarely, so we have decided to keep the rows. Furthermore, as it is difficult to imagine a property without a bed, these are likely to be errors. After this step, 1,220 listings remain (out of the 1,223 listings with a comparable price), and all the price analyses use these 1,220 listings.
 
 All the other transformations can be found in the code tab above, accompanied by an explanatory comment.
 
@@ -551,6 +551,7 @@ display(Markdown(
 ))
 ```
 
+The 43,126 reviews belong to the 1,220 listings used in the price analysis. The analysis of the reviews (RQ2) uses the 43,130 reviews of the 1,223 listings with a comparable price: the three listings without a number of bedrooms are only excluded from the price models, as this variable is not needed to analyse the reviews.
 
 ### Listing Anomalies and Outliers
 #### Price Variables
@@ -821,7 +822,7 @@ plt.show()
 ```
 :::
 
-As shown by the breakdown in @tbl-room-type-summary, it is impossible to assess the quality of the data for 'Shared rooms' and 'Hotel rooms' given their small number. However, as these accommodation options are available to rent, they must be taken into account. In any case, the very low median price per person for 'Private rooms' and the very high median price for 'Hotel rooms' do seem to make sense.
+As shown by the breakdown in @tbl-room-type-summary, it is impossible to assess the quality of the data for 'Shared rooms' and 'Hotel rooms' given their small number. However, as these accommodation options are available to rent, they must be taken into account. In any case, the very low median price per person for 'Shared rooms' and the very high median price for 'Hotel rooms' do seem to make sense.
 
 #### Municipality Variables
 

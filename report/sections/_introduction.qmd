@@ -1,11 +1,5 @@
 # Introduction
 
-## Overview and Motivation
-We chose this topic because we are direct users of the app ourselves. Geneva seemed particularly interesting to us because we know the region well and it combines international organizations, business travel, major events, and a very tight real estate market. It is also a popular tourist destination, therefore we have access to a large amount of data which makes the analysis interesting. Beyond personal interest, pricing and online reputation are central marketing questions for hosts and platforms, and short-term rentals are debated in Geneva because of their impact on housing.
-
-This project combines exploratory analyses, a predictive model, and text mining. The main objective is to study the Airbnb market in Geneva: price distribution, types of accommodations, geographic concentration by municipality, as well as ratings (exploratory data analysis and visualizations, including a map by municipality). One of the ultimate goals is to predict the nightly price of a listing from its characteristics. 
-
-
 ## Project Goals
 We chose this topic because we are direct users of the app ourselves. Geneva seemed particularly interesting to us because we know the region well and it combines international organizations, business travel, major events, and a very tight real estate market. It is also a popular tourist destination, therefore we have access to a large amount of data which makes the analysis interesting. Beyond personal interest, pricing and online reputation are central marketing questions for hosts and platforms, and short-term rentals are debated in Geneva because of their impact on housing.
 

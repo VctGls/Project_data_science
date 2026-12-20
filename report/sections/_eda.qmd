@@ -546,7 +546,7 @@ df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='l
 
 We were able to extract the categories which are the most frequently discussed in terms of number of sentences and of share of words in the reviews.
 
-The categories were arbitrarily selected (you can see them in the code on _Figure X_). We based our choice on pre-existing variables and elements (such as the noise or the value for money) that could be perceived as important for the clients. The text embeddings were made to include several expressions and situations that might be encountered. 
+The categories were arbitrarily selected (you can see them in the code on **_Figure X_**). We based our choice on pre-existing variables and elements (such as the noise or the value for money) that could be perceived as important for the clients. The text embeddings were made to include several expressions and situations that might be encountered. 
 This approach has several limits. First, the categories were chosen by us, so another choice could lead to different results; we also added a “general” theme for comments on the stay as a whole. Second, some categories overlap: for instance, “value for money” may also depend on the location, and each sentence is assigned to only one theme. Finally, the multilingual models may be less precise for some languages than for English. The quality of this classification is checked by hand in the analysis of the second research question.
 
 
