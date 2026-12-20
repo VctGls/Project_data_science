@@ -1,7 +1,7 @@
 # Data {#sec-data}
 
 ## Sources
-The data comes from Inside Airbnb, an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 
+The data comes from [@insideairbnb2026geneva], an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 
 
 To obtain this data, Inside Airbnb uses a tool that analyses Airbnb listings available in a given geographical area at a specific point in time. The methodology involves deploying bots that simulate a booking for the earliest available date for each accommodation in the area under study.
 
@@ -14,7 +14,7 @@ We are aware of these drawbacks, but prioritise greater price comparability, eve
 
 
 ## Data Source Documentation
-"Data source: [Inside Airbnb] (https://insideairbnb.com/fr/get-the-data/#geneva)". Data accessed at the latest on the 7th December 2026.
+"Data source: [@insideairbnb2026geneva](https://insideairbnb.com/fr/get-the-data/#geneva)". Data accessed at the latest on the 20th December 2026.
 
 
 ## Description
@@ -59,7 +59,7 @@ The key variables from the 'reviews' file are:
 - **date**: to know the publication date of the review. [Time Variables]
 - **comments**: reviews in different languages. [Text Variables]
  
-We also use a third file, 'neighbourhoods.geojson', published by Inside Airbnb with the same data. It contains the borders of the 45 municipalities of the canton of Geneva and is only used to draw the municipality borders on the map.
+For the map, we use two geographic layers published by the Système d’information du territoire à Genève (SITG): the municipal boundaries (CAD_COMMUNE) and the area of Lake Geneva (GEO_LAC) [@sitg2025communes; @sitg2025lake].
 
 We reserve the right to use columns not listed above if we consider them relevant to the analysis.
 

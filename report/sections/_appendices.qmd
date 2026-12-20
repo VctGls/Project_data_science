@@ -1,0 +1,177 @@
+# Appendices {.unnumbered}
+
+## Annex A1 – Residuals of the RQ1 model {#sec-annex-a1 .unnumbered}
+
+```{python}
+#| label: fig-annex-a1-residuals
+#| fig-cap: "Residuals of the full RQ1 regression model: residuals versus fitted log prices (left) and distribution of residuals (right)"
+# Residuals of the full model already fitted in RQ1.
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+
+axes[0].scatter(m_avec.fittedvalues, m_avec.resid, alpha=0.3, s=12)
+axes[0].axhline(0, color='red')
+axes[0].set_xlabel("Predicted log price")
+axes[0].set_ylabel("Residual")
+axes[0].set_title("Residuals vs predicted values")
+
+sns.histplot(m_avec.resid, bins=50, ax=axes[1])
+axes[1].set_title("Distribution of residuals")
+
+plt.tight_layout()
+plt.show()
+```
+
+## Annex A2 – Robustness to the train/test split (RQ3) {#sec-annex-a2 .unnumbered}
+
+The ten train/test splits were already evaluated in the Analysis section, using the hyperparameters selected for the main random forest model. The following tables summarise these results without fitting any additional models.
+
+```{python}
+#| label: tbl-annex-a2-splits
+#| tbl-cap: "Prediction results and adequacy conditions for ten train/test splits"
+display(t_splits.round(3))
+```
+
+```{python}
+#| label: tbl-annex-a2-split-summary
+#| tbl-cap: "Mean and standard deviation of prediction metrics across the ten train/test splits"
+display(
+    t_splits.drop(columns=['Best model', 'Both conditions met'])
+    .agg(['mean', 'std']).round(3)
+)
+```
+
+```{python}
+display(Markdown(
+    f"The random forest has a lower MAE on the log price than the linear regression in "
+    f"**{(t_splits['MAE forest'] < t_splits['MAE linear']).sum()} of {len(t_splits)} splits**. "
+    f"The two adequacy conditions are met in **{t_splits['Both conditions met'].sum()} of "
+    f"{len(t_splits)} splits**."
+))
+```
+
+## Annex A3 – Median prediction errors of the random forest by segment (RQ3) {#sec-annex-a3 .unnumbered}
+
+```{python}
+#| label: tbl-annex-a3-errors-by-segment
+#| tbl-cap: "Median errors of the random forest by room type, capacity and municipality on the test set"
+# Use the random forest predictions already calculated in RQ3.
+annex_seg = test.assign(pred_price=np.exp(preds['Random forest']))
+annex_seg['abs_error'] = (annex_seg['pred_price'] - annex_seg['price']).abs()
+annex_seg['error_pct'] = annex_seg['abs_error'] / annex_seg['price']
+
+annex_frames = {}
+for col, label in [
+    ('room_type', 'Room type'),
+    ('cap_grp', 'Capacity (guests)'),
+    ('commune_grp', 'Municipality')
+]:
+    annex_frames[label] = annex_seg.groupby(col, observed=True).agg(
+        Listings=('price', 'size'),
+        **{
+            'Median error (%)': ('error_pct', 'median'),
+            'Median error ($)': ('abs_error', 'median')
+        }
+    )
+
+annex_errors = pd.concat(annex_frames, names=['Segment', 'Group'])
+display(annex_errors.style.format({
+    'Median error (%)': '{:.1%}',
+    'Median error ($)': '{:.1f}'
+}))
+```
+
+## Annex A4 – The ten largest prediction errors of the random forest (RQ3) {#sec-annex-a4 .unnumbered}
+
+```{python}
+#| label: tbl-annex-a4-largest-errors
+#| tbl-cap: "The ten listings with the largest absolute prediction errors of the random forest on the test set"
+annex_largest_errors = (
+    annex_seg.sort_values('abs_error', ascending=False)
+    [['id', 'price', 'pred_price', 'room_type', 'accommodates', 'abs_error']]
+    .head(10)
+    .rename(columns={
+        'id': 'Listing ID',
+        'price': 'Observed price ($)',
+        'pred_price': 'Predicted price ($)',
+        'room_type': 'Room type',
+        'accommodates': 'Capacity',
+        'abs_error': 'Absolute error ($)'
+    })
+)
+display(annex_largest_errors.style.hide(axis='index').format({
+    'Observed price ($)': '{:.1f}',
+    'Predicted price ($)': '{:.1f}',
+    'Absolute error ($)': '{:.1f}'
+}))
+```
+
+## Annex A5 – Permutation importance of the characteristics (RQ3) {#sec-annex-a5 .unnumbered}
+
+```{python}
+#| label: tbl-annex-a5-family-importance
+#| tbl-cap: "Permutation importance by family of variables for the random forest and the linear regression: increase in MAE of the log price on the test set"
+# Reuse the family permutation importance results from RQ3.
+display(pd.concat({
+    'Random forest': imp_rf,
+    'Linear regression': imp_lin
+}, axis=1).round(3))
+```
+
+```{python}
+#| label: tbl-annex-a5-variable-importance
+#| tbl-cap: "Permutation importance of individual variables for the random forest: increase in MAE of the log price on the test set"
+# Measure individual variable importance using the fitted random forest.
+from sklearn.inspection import permutation_importance
+
+annex_perm = permutation_importance(
+    rf_model, X_test, y_test,
+    n_repeats=30,
+    random_state=SEED,
+    scoring='neg_mean_absolute_error'
+)
+annex_variable_importance = pd.DataFrame({
+    'Increase in MAE (log price)': annex_perm.importances_mean,
+    'Std': annex_perm.importances_std
+}, index=X_test.columns).sort_values('Increase in MAE (log price)', ascending=False)
+annex_variable_importance.index.name = 'Variable'
+display(annex_variable_importance.round(3))
+```
+
+## Annex A6 – Shape of the effects found by the random forest (RQ3) {#sec-annex-a6 .unnumbered}
+
+```{python}
+#| label: fig-annex-a6-partial-dependence
+#| fig-cap: "Partial dependence of the random forest on capacity and distance to the centre, calculated on the training set"
+from sklearn.inspection import PartialDependenceDisplay
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
+PartialDependenceDisplay.from_estimator(
+    rf_model, X_train, ['accommodates', 'dist_center_km'],
+    kind='average', ax=axes, line_kw={'color': '#4C72B0'}
+)
+axes[0].set(xlabel='Capacity (guests)', ylabel='Predicted log(price in $)')
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='Predicted log(price in $)')
+fig.suptitle('Random forest: average effect of capacity and distance on the predicted log price')
+plt.tight_layout()
+plt.show()
+```
+
+## Annex A7 – Amenities and price {#sec-annex-a7 .unnumbered}
+
+```{python}
+#| label: tbl-annex-a7-amenities-price
+#| tbl-cap: "Share of listings with each selected amenity and median nightly prices with and without it"
+# Adapted from the original notebook code generated with the help of AI (Claude).
+# Use the same cleaned sample as the current EDA.
+annex_amenities = []
+for col, word in key_amenities.items():
+    annex_amenities.append({
+        'Amenity': word,
+        'Share of listings (%)': df_EDA[col].mean() * 100,
+        'Median price with ($)': df_EDA.loc[df_EDA[col] == 1, 'price'].median(),
+        'Median price without ($)': df_EDA.loc[df_EDA[col] == 0, 'price'].median()
+    })
+
+annex_amenities_table = pd.DataFrame(annex_amenities).set_index('Amenity')
+display(annex_amenities_table.round(1))
+```

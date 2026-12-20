@@ -1,5 +1,5 @@
 # EDA {#sec-eda}
-The aim of this exploratory analysis is threefold. First, it aims to understand how nightly prices are distributed in Geneva and which listing characteristics are associated with them, as a first answer to our first research question: Which characteristics best explain Airbnb nightly prices in Geneva: size, room type or location? We combine visualisations, summary statistics and correlations, and interpret the results in light of the hedonic pricing approach used in previous studies of Airbnb prices (Pérez-Sánchez et al., 2018; Gyódi & Nawaro, 2021) and of the specific features of the Geneva market.
+The aim of this exploratory analysis is threefold. First, it aims to understand how nightly prices are distributed in Geneva and which listing characteristics are associated with them, as a first answer to our first research question: Which characteristics best explain Airbnb nightly prices in Geneva: size, room type or location? We combine visualisations, summary statistics and correlations, and interpret the results in light of the hedonic pricing approach used in previous studies of Airbnb prices [@gyodi2021prices; @perezsanchez2018price] and of the specific features of the Geneva market.
 
 Second, it prepares our third research question, which compares methods to predict the nightly price. The choices made here, such as using the log of the price and keeping capacity rather than the number of beds, also apply to the prediction models.
 
@@ -122,7 +122,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-In @fig-eda-price-by-size, we wanted to examine the link between the price and the capacity, number of bedrooms and number of bathrooms. It shows a clear staircase pattern: the median price generally rises with the number of guests, bedrooms and bathrooms. This is in line with Gyódi and Nawaro (2021), who found that size attributes significantly explain Airbnb prices in ten European cities.
+In @fig-eda-price-by-size, we wanted to examine the link between the price and the capacity, number of bedrooms and number of bathrooms. It shows a clear staircase pattern: the median price generally rises with the number of guests, bedrooms and bathrooms. This is in line with [@gyodi2021prices], who found that size attributes significantly explain Airbnb prices in ten European cities.
 
 The increase is most regular for capacity, from 1 to about 6 guests, after which prices level off. Listings with 0 and 1 bedroom have similar prices, probably because listings with 0 bedrooms are mostly studios. The pattern is noisier for bathrooms, which include half-bathrooms (a toilet without shower), and the lowest prices are found for listings with half a bathroom, probably rooms without a private bathroom.
 
@@ -236,7 +236,7 @@ print(df_EDA_top.groupby('neighbourhood_cleansed', observed=True)['price_per_per
 
 :::
 
-Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 846 of the 1,220 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 $ in Thônex and 53.2 $ in Lancy to 69.0 $ in Carouge and 69.3 $ in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. Whether these differences remain once size and room type are taken into account is tested in the RQ1 **cf table 7**
+Airbnb listings in Geneva are highly concentrated: the commune of Geneva alone contains 846 of the 1,220 listings (69%), and only seven municipalities have at least 15 listings. @fig-eda-price-by-municipality compares these seven municipalities using the price per person, so that differences in size do not drive the comparison. The median price per person ranges from 49.9 $ in Thônex and 53.2 $ in Lancy to 69.0 $ in Carouge and 69.3 $ in the commune of Geneva, with Versoix (65.7), Grand-Saconnex (61.0) and Vernier (56.5) in between. The most central and touristic areas (the city itself and the historic centre of Carouge) are thus somewhat more expensive per guest than most suburban municipalities. However, the boxes overlap widely and several groups are small (19 to 38 listings), which calls for caution. Whether these differences remain once size and room type are taken into account is tested in the RQ1 (@tbl-rq1-full-model-effects).
 
 Finally, we compared listings according to the host’s status. The superhost badge is awarded by Airbnb to hosts who meet criteria of high ratings and reliability, and could act as a quality signal allowing higher prices.
 
@@ -244,7 +244,7 @@ Superhosts manage 260 of the 1,220 listings (21%), and their median price is 160
 
 #### Amenities
 
-We also looked at amenities, which previous studies identify as a price determinant (Chang & Li, 2021). Listings with each of the six selected amenities have higher median prices than those without, the largest gap being for dishwashers (**Annex A7**). However, part of this gap probably reflects size, as these amenities are more common in larger entire homes. The total number of amenities is only weakly related to the price (Spearman correlation of 0.19). We test whether amenities improve the prediction of prices in the third research question.
+We also looked at amenities, which previous studies identify as a price determinant [@chang2021price]. Listings with each of the six selected amenities have higher median prices than those without, the largest gap being for dishwashers (@tbl-annex-a7-amenities-price). However, part of this gap probably reflects size, as these amenities are more common in larger entire homes. The total number of amenities is only weakly related to the price (Spearman correlation of 0.19). We test whether amenities improve the prediction of prices in the third research question.
 
 #### Ratings Overview   
 
@@ -297,7 +297,7 @@ plt.show()
 
 We use Spearman correlations, which rely on the ranking of listings and are therefore robust to extreme prices. @fig-eda-spearman-correlations shows that the size of the accommodation is the characteristic most strongly related to the price: capacity has the highest correlation (0.60), followed by the number of beds (0.44), bedrooms (0.38) and bathrooms (0.21).
 
-By contrast, reputation and host characteristics are only weakly related to the price: the correlations with the review scores range from −0.02 (value score) to 0.17 (location score), and those with the host’s experience (0.10) and the number of reviews (−0.08) are close to zero. A likely explanation is that Airbnb ratings are known to be inflated and concentrated at the top of the scale (Zervas et al., 2021), so they distinguish little between listings.
+By contrast, reputation and host characteristics are only weakly related to the price: the correlations with the review scores range from −0.02 (value score) to 0.17 (location score), and those with the host’s experience (0.10) and the number of reviews (−0.08) are close to zero. A likely explanation is that Airbnb ratings are known to be inflated and concentrated at the top of the scale [@zervas2021reputation], so they distinguish little between listings.
 
 The price per person behaves differently: it is negatively correlated with capacity (−0.36). Larger accommodations cost more in total but less per guest, possibly reflecting economies of scale for groups and families who share the kitchen, living room and bathrooms.
 
@@ -511,54 +511,282 @@ print("Spearman with log_price_per_person :", round(df_geo[['dist_center_km', 'l
 
 Since the municipality distinguishes little between listings, we also computed the straight-line distance from each listing to Cornavin station, Geneva’s main railway station, using the listings’ coordinates. Listings are concentrated close to the centre: the median distance is 1.6 km and 75% of listings are less than 3.1 km away. Overall, distance is only weakly related to the price (Spearman correlation of −0.08). The smoothed trend in @fig-eda-price-distance-scatter is flat up to about 2 km, then declines slightly between 2 and 5 km, where prices are roughly 20% lower than in the centre, and flattens again beyond, where listings are too few for the trend to be reliable. The distance bands in @fig-eda-price-distance-boxplots show the same pattern: the median price is stable up to 3 km and lower beyond, although the bands further than 5 km contain few listings. We focus on the total price, the variable explained in our regression model; the price per person shows a similar slight decline with distance.
 
-@fig-eda-price-distance-scatter also shows a vertical cluster of listings at about 3.5 km, which probably corresponds to a single building with several listings, such as serviced apartments. The map in @fig-eda-price-map confirms that expensive and cheap listings are mixed both in the centre and in the outskirts. The municipality borders also show that most listings are located in the commune of Geneva and in the neighbouring municipalities (Carouge, Lancy, Vernier and Grand-Saconnex).
+@fig-eda-price-distance-scatter also shows a vertical cluster of listings at about 3.5 km, which probably corresponds to a single building with several listings, such as serviced apartments. The map in @fig-eda-price-map confirms that expensive and cheap listings are mixed both in the centre and in the outskirts. The municipality borders also show that most listings are located in the commune of Geneva and in the neighbouring municipalities (Carouge, Lancy, Vernier and Grand-Saconnex). The municipal boundaries and Lake Geneva layer are from the SITG [@sitg2025communes; @sitg2025lake].
 
-This weak link can be explained by the specific features of Geneva: the territory is small and well served by public transport, so most listings are within easy reach of the centre, the lake and the international organisations. However, a weak simple correlation does not necessarily mean that location does not matter: if listings further from the centre are also larger, their size could offset a lower price for location. The regression in the Analysis section confirms this: once size and room type are taken into account, distance has a significant negative effect (**Table 7**). Finally, the coordinates published by Inside Airbnb are slightly shifted to protect hosts’ privacy, which adds some noise to the distance.
+This weak link can be explained by the specific features of Geneva: the territory is small and well served by public transport, so most listings are within easy reach of the centre, the lake and the international organisations. However, a weak simple correlation does not necessarily mean that location does not matter: if listings further from the centre are also larger, their size could offset a lower price for location. The regression in the Analysis section confirms this: once size and room type are taken into account, distance has a significant negative effect (@tbl-rq1-full-model-effects). Finally, the coordinates published by [@insideairbnb2026geneva]s are slightly shifted to protect hosts’ privacy, which adds some noise to the distance.
+
 
 ## EDA - Reviews
-The first step in the textual analysis was to check the languages of the reviews. Most of them are written in English or French (36,222 of the 43,130 reviews), but about forty other languages appear (**Table 5**). Keeping only English and French would have meant losing about 16 % of the reviews. We therefore kept all languages and, with the help of AI (Claude), chose multilingual models, which split the reviews into sentences and analyse each sentence in its own language.
+
+The first step in the textual analysis was to check the languages of the reviews. The ten most frequent detected languages are shown in @tbl-eda-review-languages. We kept all languages and, with the help of AI (Claude), chose multilingual models, which split the reviews into sentences and analyse each sentence in its own language.
 
 ```{python}
-# Data preparation
-#| executionInfo: {status: ok, timestamp: 1796137012727, user_tz: -60, elapsed: 762, user: {displayName: Neel Qureshi, userId: '16038381326048426832'}}
-#| colab: {base_uri: https://localhost:8080/, height: 1000}
-# Merging the 'reviews' and 'listing' datasets
-df_reviews_cleaned = df_reviews_cleaned.rename(columns={'listing_id': 'id'})
+# Data preparation: merge the reviews and listing datasets.
+# Keep df_reviews_cleaned unchanged.
+df_reviews_merged = df_reviews_cleaned.rename(columns={'listing_id': 'id'}).merge(
+    df_listing_cleaned, on='id', how='left', validate='many_to_one'
+)
 
-df_reviews_merged = df_reviews_cleaned.merge(df_listing_cleaned, on='id', how='left')
-#display(df_reviews_merged.head())
-#display(df_reviews_merged.tail())
-#display(df_reviews_merged.shape)
+# The precomputed themes and sentiments are kept in the processed data folder.
+rq2_cache_dir = project_root / "data" / "processed"
+rq2_cache_dir.mkdir(parents=True, exist_ok=True)
+rq2_cache_path = rq2_cache_dir / "sentences_sentiment.csv"
+```
 
-# Report - Table 5
+```{python}
+#| label: tbl-eda-review-languages
+#| tbl-cap: "Number of reviews identified per language (top 10)"
 # Language detection, using the langdetect library
-#Remettre def detect_language(text):
- #Remettre   try:
-  #Remettre      return detect(text)
-  #Remettre  except:
-   #Remettre     return 'unknown'
+from langdetect import detect, DetectorFactory
+from langdetect.lang_detect_exception import LangDetectException
+from hashlib import sha256
 
-#Remettre df_reviews_merged['language'] = (df_reviews_merged['comments'].apply(detect_language))
+DetectorFactory.seed = 0
 
-#Remettre print(df_reviews_merged['language'].value_counts())
+def detect_language(text):
+    try:
+        return detect(text)
+    except LangDetectException:
+        return 'unknown'
 
+# Cache language detection so subsequent previews do not repeat it.
+# The fingerprint changes if the cleaned reviews or their order change.
+rq2_language_signature = sha256(
+    df_reviews_merged[['id', 'comments']].to_csv(index=False).encode('utf-8')
+).hexdigest()
+rq2_language_path = rq2_cache_dir / f"review_languages_{rq2_language_signature}.csv"
+
+if rq2_language_path.exists():
+    rq2_saved_languages = pd.read_csv(rq2_language_path, keep_default_na=False)
+    if len(rq2_saved_languages) != len(df_reviews_merged):
+        raise ValueError("The language cache is inconsistent. Delete it and render again.")
+    df_reviews_merged['language'] = rq2_saved_languages['language'].to_numpy()
+else:
+    df_reviews_merged['language'] = df_reviews_merged['comments'].apply(detect_language)
+    df_reviews_merged[['language']].to_csv(rq2_language_path, index=False)
+
+review_language_counts = df_reviews_merged['language'].value_counts()
+review_language_table = review_language_counts.head(10).rename_axis('Language').reset_index(name='Number of reviews')
+display(review_language_table.style.hide(axis='index').format({'Number of reviews': '{:,}'}))
+```
+
+```{python}
+rq2_english_french = df_reviews_merged['language'].isin(['en', 'fr']).sum()
+rq2_total_reviews = len(df_reviews_merged)
+rq2_other_languages = df_reviews_merged.loc[
+    ~df_reviews_merged['language'].isin(['en', 'fr', 'unknown']), 'language'
+].nunique()
+
+display(Markdown(
+    f"Most reviews are written in English or French "
+    f"({rq2_english_french:,} of the {rq2_total_reviews:,} reviews), "
+    f"but {rq2_other_languages} other languages were identified. "
+    f"Keeping only English and French would have meant losing "
+    f"{(1 - rq2_english_french / rq2_total_reviews):.1%} of the reviews."
+))
 ```
 
 We were able to extract the categories which are the most frequently discussed in terms of number of sentences and of share of words in the reviews.
 
-The categories were arbitrarily selected (you can see them in the code on **_Figure X_**). We based our choice on pre-existing variables and elements (such as the noise or the value for money) that could be perceived as important for the clients. The text embeddings were made to include several expressions and situations that might be encountered. 
-This approach has several limits. First, the categories were chosen by us, so another choice could lead to different results; we also added a “general” theme for comments on the stay as a whole. Second, some categories overlap: for instance, “value for money” may also depend on the location, and each sentence is assigned to only one theme. Finally, the multilingual models may be less precise for some languages than for English. The quality of this classification is checked by hand in the analysis of the second research question.
+```{python}
+#| label: tbl-eda-review-themes
+#| tbl-cap: "Categories and descriptions used to analyse the reviews"
+# Identifying themes using embeddings and cosine similarity
+categories = {
+    'location': 'The location, neighbourhood, proximity to the city centre and public transport',
+    'cleanliness': 'The cleanliness, hygiene and tidiness of the accommodation',
+    'bedrooms': 'The bedrooms, beds, sleeping comfort and available space',
+    'bathrooms': 'The bathrooms, showers and toilets',
+    'amenities': 'The amenities, kitchen, wifi and equipment available',
+    'host': 'The host, friendliness, helpfulness and communication',
+    'check_in': 'The check-in process, arrival, keys and access to the accommodation',
+    'noise': 'Noise, quietness and sound insulation',
+    'value_for_money': 'The price, affordability and value for money',
+    'general': 'The stay in general, overall experience, recommendation and wish to come back'
+}
+
+category_names = list(categories.keys())
+category_descriptions = list(categories.values())
+
+display(pd.DataFrame({
+    'Category': category_names,
+    'Description': category_descriptions
+}).style.hide(axis='index'))
+```
+
+These categories (@tbl-eda-review-themes) were arbitrarily selected. We based our choice on pre-existing variables and elements (such as the noise or the value for money) that could be perceived as important for the clients. The text embeddings were made to include several expressions and situations that might be encountered. 
+
+This approach has several limits. First, the categories were chosen by us, so another choice could lead to different results; we also added a “general” theme for comments on the stay as a whole. Second, some categories overlap: for instance, “value for money” may also depend on the location, and each sentence is assigned to only one theme. Finally, the multilingual models may be less precise for some languages than for English. The quality of this classification was checked by hand in the original analysis of the second research question.
+
+The following code documents how the sentences, themes and sentiments were originally computed. Since these calculations take a long time, they are not executed during normal rendering. Instead, the report reloads the precomputed results and checks that they match the current cleaned reviews.
+
+```{python}
+#| eval: false
+# Reproduce the precomputed classifications only if the source data change.
+# Temporarily enable this cell to regenerate the CSV, then disable it again.
+# This code was generated with the help of AI (Claude), adapted from the RQ2 notebook.
+import re
+import spacy
+from sentence_transformers import SentenceTransformer
+from sklearn.metrics.pairwise import cosine_similarity
+from transformers import pipeline
+import torch
+
+# Split the reviews into sentences using spaCy's multilingual sentencizer.
+nlp = spacy.blank("xx")
+nlp.add_pipe("sentencizer")
+
+sentence_data = []
+for _, row in df_reviews_merged.iterrows():
+    document = nlp(re.sub(r'<br\s*/?>', ' ', str(row['comments'])))
+    for sentence in document.sents:
+        sentence_data.append({'id': row['id'], 'sentence': sentence.text})
+
+df_sentences = pd.DataFrame(sentence_data)
+
+# Compute multilingual sentence and category embeddings.
+embedding_model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+sentence_embeddings = embedding_model.encode(
+    df_sentences['sentence'].tolist(), show_progress_bar=True, batch_size=64
+)
+category_embeddings = embedding_model.encode(category_descriptions)
+
+# Assign the closest theme, or 'other' if the similarity is below 0.35.
+similarities = cosine_similarity(sentence_embeddings, category_embeddings)
+df_similarity = pd.DataFrame(similarities, columns=category_names, index=df_sentences.index)
+df_sentences['best_category'] = df_similarity.idxmax(axis=1)
+df_sentences['best_score'] = df_similarity.max(axis=1)
+df_sentences.loc[df_sentences['best_score'] < 0.35, 'best_category'] = 'other'
+
+# Classify sentiment (positive, neutral or negative).
+clf = pipeline(
+    'sentiment-analysis',
+    model='cardiffnlp/twitter-xlm-roberta-base-sentiment',
+    tokenizer='FacebookAI/xlm-roberta-base',
+    device=0 if torch.cuda.is_available() else -1
+)
+texts = df_sentences['sentence'].astype(str).tolist()
+sentiment_output = clf(texts, batch_size=64, truncation=True, max_length=128)
+df_sentences['sentiment'] = [result['label'].lower() for result in sentiment_output]
+
+# Store the computed results for future renders.
+df_sentences[['id', 'sentence', 'best_category', 'sentiment']].to_csv(
+    rq2_cache_path, index=False
+)
+```
+
+```{python}
+# Reload the precomputed results instead of running the models again.
+import re
+
+if not rq2_cache_path.is_file():
+    raise FileNotFoundError(
+        f"Missing precomputed RQ2 data: {rq2_cache_path}. "
+        "Place sentences_sentiment.csv in data/processed/."
+    )
+
+# Preserve large listing IDs exactly and do not interpret sentence text as NaN.
+rq2_cached_sentences = pd.read_csv(
+    rq2_cache_path, dtype={'id': 'int64'}, keep_default_na=False
+)
+rq2_required_columns = {'id', 'sentence', 'best_category', 'sentiment'}
+if not rq2_required_columns.issubset(rq2_cached_sentences.columns):
+    raise ValueError("The RQ2 CSV does not contain all required columns.")
+
+# The original cache predates the exclusion of three listings with missing bedrooms.
+# Retain only sentences belonging to the reviews in the current cleaned dataset.
+df_sentences = rq2_cached_sentences.loc[
+    rq2_cached_sentences['id'].isin(df_reviews_merged['id'])
+].copy()
+
+if not df_sentences['best_category'].isin(category_names + ['other']).all():
+    raise ValueError("Unexpected category in the RQ2 CSV.")
+if not df_sentences['sentiment'].isin(['positive', 'neutral', 'negative']).all():
+    raise ValueError("Unexpected sentiment in the RQ2 CSV.")
+
+# Verify text coverage without rerunning spaCy: the original review text and
+# the cached sentences must match for each listing, ignoring whitespace.
+rq2_expected_text = (
+    df_reviews_merged.assign(
+        _text=df_reviews_merged['comments'].map(
+            lambda text: re.sub(r'\s+', '', re.sub(r'<br\s*/?>', ' ', str(text)))
+        )
+    ).groupby('id')['_text'].agg(''.join).sort_index()
+)
+rq2_cached_text = (
+    df_sentences.assign(
+        _text=df_sentences['sentence'].map(lambda text: re.sub(r'\s+', '', str(text)))
+    ).groupby('id')['_text'].agg(''.join).sort_index()
+)
+
+if rq2_expected_text.to_dict() != rq2_cached_text.to_dict():
+    raise ValueError(
+        "The cached sentences do not match the current cleaned reviews. "
+        "Regenerate sentences_sentiment.csv using the preceding code cell."
+    )
+
+display(Markdown(
+    f"The analysis is based on **{len(df_sentences):,} sentences** "
+    f"from {len(df_reviews_merged):,} reviews."
+))
+```
+
+::: {.panel-tabset}
+
+### Number of sentences
+
+```{python}
+#| label: fig-eda-review-theme-frequency
+#| fig-cap: "Most frequently discussed Airbnb categories by number of sentences"
+# Visualisation of the frequency of the categories
+category_frequency = df_sentences['best_category'].value_counts().drop('other', errors='ignore')
+
+category_frequency.plot(kind='barh', figsize=(10, 6), color='lightsteelblue')
+plt.xlabel('Number of sentences')
+plt.ylabel('Category')
+plt.gca().invert_yaxis()
+plt.tight_layout()
+plt.show()
+```
+
+### Share of review text
+
+```{python}
+#| label: fig-eda-review-theme-word-share
+#| fig-cap: "Share of review text by Airbnb category (percentage of all words)"
+# Count the number of words in each sentence, then calculate each category's share.
+df_sentences['word_count'] = df_sentences['sentence'].str.split().str.len()
+category_words = df_sentences.groupby('best_category')['word_count'].sum().sort_values(ascending=False)
+category_share = category_words / category_words.sum() * 100
+df_category_share = pd.DataFrame({'Number of words': category_words, 'Share (%)': category_share})
+
+# Keep 'other' in the denominator, but omit it from the plot.
+df_category_share.drop('other', errors='ignore')['Share (%)'].plot(
+    kind='barh', figsize=(10, 6), color='lightsteelblue'
+)
+plt.xlabel('Share of words (%)')
+plt.ylabel('Category')
+plt.gca().invert_yaxis()
+plt.tight_layout()
+plt.show()
+```
+
+:::
+
+Both in number of sentences and in share of words in the reviews, the three most frequently discussed categories are host, location and bedrooms (@fig-eda-review-theme-frequency and @fig-eda-review-theme-word-share). Location and bedrooms are both pre-existing variables which seem to take an important place in the reviews.
+
+To some extent, these categories can be seen as the aspects that matter most to guests. Bedrooms (size and comfort) are moderately related to the price (@fig-eda-spearman-correlations), whereas location is not (−0.08 for distance to the centre, @fig-eda-price-distance-scatter). This suggests that guests attach a lot of importance to location even though it is hardly reflected in prices. The host is also frequently discussed. Whether comments differ between low-rated and other listings is analysed in the second research question.
 
 
 ## Key Findings
 
 1. **Prices are strongly right-skewed**: the nightly price has a median of 148 $, a mean of 213 $ and a maximum of 15,977 $ (skewness of 24.0), as shown in @fig-price-distribution, @fig-eda-price-boxplots and @tbl-summary-statistics. On the log scale, the distribution becomes approximately bell-shaped.
    
-   **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see [Data section](#sec-data)), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (**Tables 7 and 11**). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
+   **Interpretation**: a small luxury segment coexists with a large mass of standard listings. Since some extreme prices are real and others do not reflect the usual price of the listing (see [Data section](#sec-data)), we analyse the log of the price, which limits their influence, and we checked that our results do not depend on them (@tbl-rq1-full-model-effects and @tbl-rq3-prediction-robustness-extreme-prices). The skewed distribution also justifies the use of Spearman correlations and of non-parametric tests (Mann-Whitney) rather than methods that assume normality.
 
 2. **Size is the main driver of price**:  Capacity is the characteristic most strongly correlated with the price (0.60, @fig-eda-spearman-correlations), and the price generally rises with the number of guests, bedrooms and bathrooms (@fig-eda-price-by-size).
    
-   **Interpretation**: guests mainly pay for space and size was also found to be a significant price driver in other European cities (Gyódi & Nawaro, 2021). However, larger listings are cheaper per guest (correlation of −0.36 between capacity and price per person), possibly reflecting economies of scale for groups and families.
+   **Interpretation**: guests mainly pay for space and size was also found to be a significant price driver in other European cities [@gyodi2021prices]. However, larger listings are cheaper per guest (correlation of −0.36 between capacity and price per person), possibly reflecting economies of scale for groups and families.
 
 3. **The type of accommodation has its own effect**: Entire homes cost about 68% more than private rooms, and still 44% more at comparable capacity (@fig-eda-price-by-room-type, @tbl-eda-room-type-summary).
    
@@ -571,4 +799,4 @@ This approach has several limits. First, the categories were chosen by us, so an
 5. **Reputation and host characteristics are weakly related to price**: review scores and host experience show weak correlations with the price (@fig-eda-spearman-correlations), and listings managed by superhosts are only about 12% more expensive, with widely overlapping distributions.
 
    
-   **Interpretation**: because ratings are inflated and concentrated near the top of the scale (Zervas et al., 2021), they distinguish little between listings. This motivates our second research question, which looks at the content of reviews rather than at the scores.
+   **Interpretation**: because ratings are inflated and concentrated near the top of the scale [@zervas2021reputation], they distinguish little between listings. This motivates our second research question, which looks at the content of reviews rather than at the scores.
