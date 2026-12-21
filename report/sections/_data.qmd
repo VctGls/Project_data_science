@@ -1,7 +1,7 @@
 # Data {#sec-data}
 
 ## Sources
-The data comes from [@insideairbnb2026geneva], an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 
+The data come from [@insideairbnb2026geneva], an independent project that publishes data collected from public Airbnb listings. We use the data published on 30 March 2026, which describes the state of the Airbnb accommodation market in Geneva. It lists all the accommodations available on the platform, along with their main characteristics as at that date (host’s name, property type, price, etc.). Another file provides access to all the comments received for each property as at 30 March 2026. 
 
 To obtain this data, Inside Airbnb uses a tool that analyses Airbnb listings available in a given geographical area at a specific point in time. The methodology involves deploying bots that simulate a booking for the earliest available date for each accommodation in the area under study.
 
@@ -48,7 +48,7 @@ The key variables from the 'listings' file for this project are:
 ## 'Reviews' dataset overview
 - **Number of observations**: 54,865 rows
 - **Number of variables**: 6 columns
-- **Time period**: from the time they were first listed for rent up to 30 March 2026
+- **Time period**: from 24.09.2011 to 30.03.2027
 - **Geographic coverage**: Geneva, Switzerland
 - **Description**: Reviews for Airbnb accommodations, each row corresponds to a different review
 :::
@@ -228,9 +228,8 @@ retained_percentage = retained_observations / len(df_listing) * 100
 
 # Displaying the methodological justification
 display(Markdown(
-    f"By retaining only the observations relating to the first two months, "
-    f"we retain **{retained_percentage:.1f}%** of the original dataset, "
-    f"thereby limiting the loss of observations, improving price comparability and limiting potential seasonal effects."
+    f"**{retained_percentage:.1f}%** of the original listings have a simulated check-in in March or April 2026. "
+    f"This is an initial indication of coverage, not the final retention rate: the actual filter uses checkout dates and positive prices."
 ))
 
 # The data frame df_lsiting_essentials is the df with only the needed columns
@@ -278,7 +277,11 @@ condition_prix = df_listing_essentials_a26['price'].notna() & (df_listing_essent
 df_listing_cleaned = df_listing_essentials_a26[condition_date & condition_prix].copy()
 
 # Number of observations
-print(f"Number of observations after filtering for March and April 2026 and removing rows without prices : {len(df_listing_cleaned)}")
+display(Markdown(
+    f"After applying the checkout-date and positive-price filters, **{len(df_listing_cleaned):,}** "
+    f"of {len(df_listing):,} listings remain (**{len(df_listing_cleaned) / len(df_listing):.1%}**). "
+    "This improves comparability, but the excluded listings may differ systematically from those retained."
+))
 ```
 
 #### Reviews Dataset
@@ -472,6 +475,7 @@ display(
 )
 ```
 
+**Currency convention.** The raw `price` field prefixes its values with the symbol `$`. However, the underlying booking quotes (`price_quote_raw`) identify the currency as CHF (Swiss francs). All 1,220 retained prices match the quoted nightly amount in that currency. No exchange-rate conversion has been applied; therefore the amounts labelled `$` in this report are not US-dollar amounts and we will use only CHF as the currency.
 
 #### Reviews Dataset
 
@@ -551,7 +555,7 @@ display(Markdown(
 ))
 ```
 
-The 43,126 reviews belong to the 1,220 listings used in the price analysis. The analysis of the reviews (RQ2) uses the 43,130 reviews of the 1,223 listings with a comparable price: the three listings without a number of bedrooms are only excluded from the price models, as this variable is not needed to analyse the reviews.
+The final reviews dataset contains 43,126 reviews associated with 970 of the 1,220 retained listings (78.6% of the original reviews). The EDA and RQ2 use this same sample, including 137,323 classified sentences. The missing-bedroom exclusions therefore apply consistently to both datasets.
 
 ### Listing Anomalies and Outliers
 #### Price Variables
@@ -592,8 +596,8 @@ display(price_stats.style.format("{:.2f}"))
 fig, axes = plt.subplots(2, 2, figsize=(12, 7))
 
 variables = [
-    ('price', 'Price per night ($)'),
-    ('price_per_person', 'Price per person per night ($)'),
+    ('price', 'Price per night (CHF)'),
+    ('price_per_person', 'Price per person per night (CHF)'),
     ('log_price', 'Log-transformed price'),
     ('log_price_per_person', 'Log-transformed price per person')
 ]
@@ -663,9 +667,11 @@ display(outlier_summary.style.hide(axis="index").format({
 ```
 :::
 
-As shown in @tbl-price-statistics, the nightly price is very skewed: the median is 148, the mean 213, 75 % of the listings cost less than 211, but the maximum reaches 15,977. The price per person shows the same pattern (median of 68, maximum of 2,863).
+As shown in @tbl-price-statistics, the nightly price is very skewed: the median is 148 CHF, the mean 213 CHF, 75 % of the listings cost less than 211 CHF, but the maximum reaches 15,977 CHF. The price per person shows the same pattern (median of 68 CHF, maximum of 2,863 CHF).
 
-From @fig-price-boxplots, we can see some extreme values, but the figures do not appear to be cause for concern. Indeed, it seems logical that there should be a wide range of prices, as certain variables can have a significant impact on price, such as the number of passengers that can be accommodated. We therefore consider this distribution to be an integral part of our dataset and that the values are usable.
+From @fig-price-boxplots, we can see some extreme values, but the figures do not appear to be cause for concern. Indeed, it seems logical that there should be a wide range of prices, as certain variables can have a significant impact on price, such as the number of people that can be accommodated. We therefore consider this distribution to be an integral part of our dataset and that the values are usable.
+
+@fig-price-boxplots and @tbl-price-outliers show that unusually high prices are sensitive to the detection rule. The IQR rule (1.5 times the IQR beyond either quartile) flags 102 nightly prices (8.36%), whereas the absolute Z-score rule (>3) flags only eight (0.66%). The latter is sensitive to the inflated mean and standard deviation of this skewed distribution. On the log scale, the IQR rule flags 37 observations (3.03%). These rules identify unusual observations, not necessarily errors.
 
 ```{python}
 #| label: tbl-highest-price-per-person
@@ -687,7 +693,7 @@ display(
 )
 ```
 
-@tbl-highest-price-per-person shows the ten most expensive listings. They are all entire homes, for example 15,977 for 8 guests, 5,726 for an apartment of 2 guests with one bedroom, and 3,900 for 6 guests. These figures may seem high, but we have made the assumption that all the values in the dataset are correct. We cannot arbitrarily remove listings simply because we believe them to be incorrect. However, we are mindful of these outliers and may, on occasion, exclude the most expensive 1% from our analysis.
+@tbl-highest-price-per-person shows the ten most expensive listings. They are all entire homes, for example 15,977 CHF for 8 guests, 5,726 CHF for an apartment of 2 guests with one bedroom, and 3,900 CHF for 6 guests. These figures may seem high, but we have made the assumption that all the values in the dataset are correct. We cannot arbitrarily remove listings simply because we believe them to be incorrect. However, we are mindful of these outliers and may, on occasion, exclude the most expensive 1% from our analysis.
 
 #### Stay Duration Variables
 

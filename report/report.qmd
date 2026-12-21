@@ -22,6 +22,8 @@ format:
     number-sections: true
     html-math-method: katex
     self-contained: true
+    embed-resources: true
+    self-contained-math: true
     code-overflow: wrap
     code-fold: true      # Show code but FOLDED (collapsible) in HTML
     code-tools: true     # Add code tools dropdown menu
@@ -54,7 +56,7 @@ format:
 
 jupyter: python3
 abstract: |
-  Mauvais jour
+  This study examines Airbnb nightly prices and guest reputation in Geneva using 1,220 listings and 43,126 reviews from the March 2026 data snapshot. Exploratory analysis and log-linear regressions show that size and room type explain more price variation than location; the full model explains 49.7% of the variance in log prices. Multilingual review analysis finds a higher share of negative sentences for low-rated listings (13.4% versus 5.8%). In grouped held-out prediction, linear regression meets the two pre-defined adequacy criteria on the main test set (17.1% median percentage error and 29.3% gain over the naive benchmark in median absolute error), whereas the random forest selected by training cross-validation fails them. Performance varies across splits, so further validation is needed before using the models for pricing decisions.
 execute: 
   warning: false
   # Note: echo setting is controlled per-format above (HTML, PDF, DOCX)
@@ -67,7 +69,7 @@ execute:
 {{< include sections/_data.qmd >}}
 {{< include sections/_eda.qmd >}}
 {{< include sections/_analysis.qmd >}}
-<!-- {{< include sections/_conclusion.qmd >}} -->
+{{< include sections/_conclusion.qmd >}}
 
 
 # References {.unnumbered}

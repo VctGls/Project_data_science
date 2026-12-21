@@ -23,20 +23,28 @@ plt.show()
 
 ## Annex A2 – Robustness to the train/test split (RQ3) {#sec-annex-a2 .unnumbered}
 
-The ten train/test splits were already evaluated in the Analysis section, using the hyperparameters selected for the main random forest model. The following tables summarise these results without fitting any additional models.
+The ten grouped train/test splits use the hyperparameters selected for the main random forest. Each split fits both models on its own training sample. “Best model” is chosen retrospectively by the lowest test median percentage error among non-naive methods, whereas the MAE columns use log prices. The adequacy conditions refer to the median percentage error and gain in median absolute error in CHF over the naive benchmark. These overlapping splits provide a sensitivity analysis, not an independent validation or a new round of hyperparameter tuning.
 
 ```{python}
 #| label: tbl-annex-a2-splits
 #| tbl-cap: "Prediction results and adequacy conditions for ten train/test splits"
-display(t_splits.round(3))
+display(t_splits.style.format({
+    'MAE naive': '{:.3f}', 'MAE linear': '{:.3f}', 'MAE forest': '{:.3f}',
+    'Median error (%) best': '{:.1%}', 'Gain vs naive best': '{:.1%}',
+    'Both conditions met': lambda v: 'Yes' if v else 'No'
+}))
 ```
 
 ```{python}
 #| label: tbl-annex-a2-split-summary
 #| tbl-cap: "Mean and standard deviation of prediction metrics across the ten train/test splits"
 display(
-    t_splits.drop(columns=['Best model', 'Both conditions met'])
-    .agg(['mean', 'std']).round(3)
+    t_splits[['MAE naive', 'MAE linear', 'MAE forest',
+              'Median error (%) best', 'Gain vs naive best']]
+    .agg(['mean', 'std']).style.format({
+        'MAE naive': '{:.3f}', 'MAE linear': '{:.3f}', 'MAE forest': '{:.3f}',
+        'Median error (%) best': '{:.1%}', 'Gain vs naive best': '{:.1%}'
+    })
 )
 ```
 
@@ -44,12 +52,16 @@ display(
 display(Markdown(
     f"The random forest has a lower MAE on the log price than the linear regression in "
     f"**{(t_splits['MAE forest'] < t_splits['MAE linear']).sum()} of {len(t_splits)} splits**. "
-    f"The two adequacy conditions are met in **{t_splits['Both conditions met'].sum()} of "
-    f"{len(t_splits)} splits**."
+    f"The two adequacy conditions are met by the test-selected best model in "
+    f"**{t_splits['Both conditions met'].sum()} of {len(t_splits)} splits**. "
+    f"Linear regression passes both in {(t_splits['Linear: both met'] == 'Yes').sum()} splits; "
+    f"random forest passes both in {(t_splits['Forest: both met'] == 'Yes').sum()} splits."
 ))
 ```
 
 ## Annex A3 – Median prediction errors of the random forest by segment (RQ3) {#sec-annex-a3 .unnumbered}
+
+These diagnostics describe the original CV-selected forest on the main held-out set. The room-type and other subgroup comparisons are descriptive; some contain very few listings.
 
 ```{python}
 #| label: tbl-annex-a3-errors-by-segment
@@ -69,14 +81,14 @@ for col, label in [
         Listings=('price', 'size'),
         **{
             'Median error (%)': ('error_pct', 'median'),
-            'Median error ($)': ('abs_error', 'median')
+            'Median error (CHF)': ('abs_error', 'median')
         }
     )
 
 annex_errors = pd.concat(annex_frames, names=['Segment', 'Group'])
 display(annex_errors.style.format({
     'Median error (%)': '{:.1%}',
-    'Median error ($)': '{:.1f}'
+    'Median error (CHF)': '{:.1f}'
 }))
 ```
 
@@ -91,17 +103,17 @@ annex_largest_errors = (
     .head(10)
     .rename(columns={
         'id': 'Listing ID',
-        'price': 'Observed price ($)',
-        'pred_price': 'Predicted price ($)',
+        'price': 'Observed price (CHF)',
+        'pred_price': 'Predicted price (CHF)',
         'room_type': 'Room type',
         'accommodates': 'Capacity',
-        'abs_error': 'Absolute error ($)'
+        'abs_error': 'Absolute error (CHF)'
     })
 )
 display(annex_largest_errors.style.hide(axis='index').format({
-    'Observed price ($)': '{:.1f}',
-    'Predicted price ($)': '{:.1f}',
-    'Absolute error ($)': '{:.1f}'
+    'Observed price (CHF)': '{:.1f}',
+    'Predicted price (CHF)': '{:.1f}',
+    'Absolute error (CHF)': '{:.1f}', 'Capacity': '{:.0f}'
 }))
 ```
 
@@ -149,9 +161,9 @@ PartialDependenceDisplay.from_estimator(
     rf_model, X_train, ['accommodates', 'dist_center_km'],
     kind='average', ax=axes, line_kw={'color': '#4C72B0'}
 )
-axes[0].set(xlabel='Capacity (guests)', ylabel='Predicted log(price in $)')
-axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='Predicted log(price in $)')
-fig.suptitle('Random forest: average effect of capacity and distance on the predicted log price')
+axes[0].set(xlabel='Capacity (guests)', ylabel='Predicted log(price in CHF)')
+axes[1].set(xlabel='Distance to Cornavin station (km)', ylabel='Predicted log(price in CHF)')
+fig.suptitle('Random forest: partial dependence of predicted log price on capacity and distance')
 plt.tight_layout()
 plt.show()
 ```
@@ -168,8 +180,8 @@ for col, word in key_amenities.items():
     annex_amenities.append({
         'Amenity': word,
         'Share of listings (%)': df_EDA[col].mean() * 100,
-        'Median price with ($)': df_EDA.loc[df_EDA[col] == 1, 'price'].median(),
-        'Median price without ($)': df_EDA.loc[df_EDA[col] == 0, 'price'].median()
+        'Median price with (CHF)': df_EDA.loc[df_EDA[col] == 1, 'price'].median(),
+        'Median price without (CHF)': df_EDA.loc[df_EDA[col] == 0, 'price'].median()
     })
 
 annex_amenities_table = pd.DataFrame(annex_amenities).set_index('Amenity')

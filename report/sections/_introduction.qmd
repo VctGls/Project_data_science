@@ -14,7 +14,7 @@ We consider that a characteristic "best explains" prices if, on its own, it expl
 
 - Question 3: Which method best predicts the nightly price of a listing: a simple benchmark, a linear regression or a random forest?
 
-We consider that a method predicts the price well if its median error on listings not used to train the models is at most 25 % of the price and at least 20 % lower than the benchmark.
+We consider a predictive model adequate if, on listings from hosts not included in its training set, (1) its median absolute percentage error is at most 25% and (2) its median absolute error in CHF is at least 20% lower than that of the naive benchmark. Both conditions must be met.
 
 ## Evolution of the Research Questions
 Our main question has not changed: what determines the price and the reputation of an Airbnb listing in Geneva? Our three sub-questions, however, evolved during the project. In our proposal, they were short but not always precise: for example, we asked whether we could give an "accurate" price forecast without saying what "accurate" means. For the project update, we made them more precise, but the result was long and less focused. Following the feedback, we came back to simple questions, and we now state with each question how we decide whether it is answered.
@@ -33,7 +33,7 @@ This question started as an "accurate price forecast", then became a comparison 
 
 **Other changes**:
 
-**Data**: To make prices comparable, we kept only the listings whose simulated stay ends by 30 April 2026 (1,223 listings), and we added a few variables that proved useful: the price per person, the distance to Cornavin station and amenities (see [Data section](#sec-data)).
+**Data**: To make prices comparable, we kept listings whose simulated stay ends by 30 April 2026 and whose quoted nightly price is positive (1,223 listings); removing three listings with missing bedroom counts leaves 1,220. We added price per person, distance to Cornavin station and amenities (see [Data section](#sec-data)).
 
 **Calendar file**: We dropped the "calendar" file, which we had planned to use to approximate demand. It only shows whether a night is available, not whether it was booked, so an unavailable night may simply be blocked by the host. As none of our research questions needed it, and its first cleaning (37,745 rows between 30 March and 30 April 2026) brought no useful information, we left it out of the final analysis.
 

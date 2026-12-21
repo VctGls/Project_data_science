@@ -1,9 +1,9 @@
 # Modeling {#sec-modeling}
 
 ## Research Question 1 - Price drivers
-To answer our first research question, we estimate linear regressions (ordinary least squares, OLS) of the log price on the characteristics of the listings, grouped into three families: size (capacity, bedrooms, bathrooms), type (room type) and location (distance to the centre and municipality). We chose this method because it is the standard approach in studies of Airbnb prices [@gyodi2021prices; @perezsanchez2018price] and because, with the log of the price, its coefficients can be read as percentage effects on the price, all other characteristics being equal. Following the EDA, hotel rooms and shared rooms are grouped into an "other type" category, municipalities with fewer than 15 listings into an "other" category, and capacity and bedrooms are capped at 8 and 5. We do not include the number of beds, which is strongly correlated with capacity, nor review scores and host characteristics, which are only weakly related to the price (see [EDA section](#sec-eda)). The models are estimated on 1,220 listings, as the three listings with a missing number of bedrooms are excluded (see [Data section](#sec-data)).
+To answer our first research question, we estimate ordinary least squares (OLS) regressions of log quoted nightly price on three families of listing characteristics: size (capacity, bedrooms, bathrooms), type (room type) and location (distance to the centre and municipality). This follows the hedonic approach used in previous research [@gyodi2021prices; @perezsanchez2018price]. For a coefficient β, the associated percentage change in the modelled price is 100 × [exp(β) − 1], conditional on the other predictors. Following the EDA, hotel rooms and shared rooms are grouped as “Other type”, municipalities with fewer than 15 listings as “Other”, and capacity and bedrooms are capped at eight and five. We omit the number of beds (strongly correlated with capacity), and review scores and host characteristics (weak bivariate relationships with price). The models use 1,220 listings.
 
-We compare the families with the R² of models that include each family separately, and we consider that a characteristic explains the price if its effect in the full model is significant at the 5 % level.
+We compare the in-sample R² of models that contain each family separately. In the full model, we use heteroskedasticity-robust (HC3) p-values and assess individual associations at the 5% level. These family-specific R² values are not additive because the predictors may overlap in the variation they explain.
 
 ```{python}
 #| label: tbl-rq1-explained-variance
@@ -58,7 +58,7 @@ t_r2 = pd.DataFrame([{'Model': noms[k][0], 'Explanatory variables': noms[k][1],
 display(t_r2.style.format({'R²': '{:.3f}', 'Adjusted R²': '{:.3f}'}))
 ```
 
-@tbl-rq1-explained-variance shows that size explains the price best: on its own, it explains about 40 % of the differences in log prices, compared with about 20 % for room type and only 2 % for location. Together, the three families explain about half of the differences (R² = 0.497). Adding the length of the simulated stay does not change this result
+@tbl-rq1-explained-variance shows that size explains the largest share of variation in log prices (R² = 0.402), followed by room type (0.212) and location (0.023). Together, the three families explain about half of the variation (R² = 0.497). Adding simulated stay duration changes R² only slightly, to 0.499.
 
 ```{python}
 #| label: tbl-rq1-full-model-effects
@@ -103,14 +103,15 @@ display(tA.style.format({'Effect on price (%)': '{:+.1f}',
                          'VIF': '{:.2f}'}))
 ```
 
-@tbl-rq1-full-model-effects shows the effect of each characteristic in the full model. Size and room type have clear, significant effects: each additional guest, bedroom or bathroom increases the price, and a private room costs about 30 % less than an entire home. Distance to the centre also has a significant effect: the price decreases by about 4 % per kilometre. This effect did not appear in the EDA, probably because listings further from the centre tend to be larger, which hides the effect of distance when we only look at the price. Most municipalities do not differ significantly from the commune of Geneva.
+@tbl-rq1-full-model-effects shows the conditional associations in the full model. Within the capped range, each additional guest, bedroom and bathroom is associated with a higher modelled price (14.2%, 13.7% and 20.8%, respectively). A private room is associated with a 30.1% lower price than an entire home, and each additional kilometre from Cornavin with a 4.2% lower price (p = 0.006). The latter association is stronger than the unadjusted relationship in the EDA, potentially because size and room type are related to location. Three of the seven municipality contrasts are significant at the unadjusted 5% level: Grand-Saconnex, Lancy and Vernier, relative to the commune of Geneva.
 
-We checked that these results are reliable. When we remove the 1 % most expensive listings, the effects stay similar, except for bathrooms, whose effect becomes smaller (@tbl-rq1-full-model-effects, third column). The variables are not too strongly related to each other (all VIF below 5, last column of @tbl-rq1-full-model-effects), and the residuals do not show any major problem apart from a few extreme prices (@fig-annex-a1-residuals).
+Excluding the top 1% of prices leaves the main coefficient estimates broadly similar, although the bathroom association falls from 20.8% to 13.4% (@tbl-rq1-full-model-effects). All VIF values are below five by the chosen diagnostic rule. The residual plot is centred near zero but retains a long positive tail and some large residuals (@fig-annex-a1-residuals); HC3 addresses heteroskedasticity but not dependence between listings from the same host or spatial dependence. These checks support the broad descriptive ranking, not a causal interpretation.
 
-### Answer to Reasearch Question 1
-Size is what explains the nightly price the most, followed by room type. Location plays a much smaller role, although distance to the centre has a significant effect once size is taken into account. Our model still leaves about half of the price differences unexplained, which suggests that other factors we do not observe, such as the quality of the listing or its view, also play a role.
+### Answer to Research Question 1
+Size explains the largest share of variation in log nightly price, followed by room type. Location explains less on its own, although distance to the centre is negatively associated with price in the full model. Our model still leaves about half of the variation in log prices unexplained, which suggests that other factors we do not observe, such as the quality of the listing or its view, also play a role.
 
 ### Limitations
+* HC3 standard errors do not account for within-host or spatial dependence; significance should be interpreted cautiously, especially for the municipality comparisons (not adjusted for multiple testing).
 * The regression shows associations, not causal effects: for example, larger listings may also be better equipped or better located.
 * Location is measured only by the distance to Cornavin station and the municipality. Distances to the lake or to tourist attractions, and the spatial dependence between listings [@gyodi2021prices], are not taken into account.
 
@@ -119,9 +120,9 @@ Size is what explains the nightly price the most, followed by room type. Locatio
 
 To answer our second research question, we split each review into sentences with spaCy (about 137,000) and assigned each sentence a theme and a sentiment. To assign a theme, a multilingual language model (paraphrase-multilingual-MiniLM-L12-v2) converts each sentence and each theme description in @tbl-eda-review-themes into a vector, and each sentence receives the theme whose description is the most similar (cosine similarity). Sentences whose similarity with every theme is below 0.35 receive no theme. We also added a "general" theme for comments on the stay as a whole. 
 
-The sentiment (positive, neutral or negative) is given by a multilingual model trained for sentiment analysis [@barbieri2022xlmt], so that reviews in all languages can be analysed. We define low-rated listings as those whose overall rating is at or below the first quartile (4.64 or less). The themes and sentiments are recovered from the precomputed results validated in the [EDA section](#sec-eda). 
+The sentiment (positive, neutral or negative) is assigned by a multilingual model trained for sentiment analysis [@barbieri2022xlmt]. We define low-rated listings as those whose overall rating is at or below the first quartile (4.64 or less). This yields 257 low-rated and 713 other rated listings; ties at the cutoff mean the groups are not exactly 25% and 75%. The themes and sentiments are recovered from the precomputed results validated in the [EDA section](#sec-eda).
 
-We compare the share of negative sentences of each listing between low-rated and other listings with a Mann-Whitney test, since sentences from the same listing are not independent. We consider that low-rated listings differ on a theme if their share of negative sentences on this theme is significantly higher, at the 5 % level.
+We compare the share of negative sentences of each listing between low-rated and other listings with a two-sided Mann–Whitney test, since sentences from the same listing are not independent. For each theme, we look for a significant rank-based difference at the 5% level and examine the direction of the displayed proportions. The percentages in the table pool sentences, whereas the tests use per-listing proportions.
 
 To assess the quality of this automatic classification, we checked 50 random sentences by hand in the original analysis. The sentiment was correct for about 46 of them, but the theme only for about 28: general comments on the stay (such as “Overall, great apartment”) are often assigned to bedrooms or to no theme, and some comments on the location are missed. The sentiment classification appeared more reliable in this manual check, while results by theme should be read as general trends.
 
@@ -155,7 +156,7 @@ display(rq2_cached_sentences.sample(50, random_state=42)[
 ])
 ```
 
-**What do guests praise and criticise?** Most sentences are positive, in line with the high ratings (@tbl-rq2-sentiment-by-theme). Guests mostly praise the host, the accommodation in general, its cleanliness and its location (the bedrooms theme partly contains general comments on the accommodation). The highest proportions of negative sentences occur in a few less frequent themes: noise, where more than half of the sentences are negative, bathrooms, check-in, value for money and cleanliness.
+**What do guests praise and criticise?** Most sentences are positive, in line with the high ratings (@tbl-rq2-sentiment-by-theme). The host, bedrooms (including some general comments on the accommodation), cleanliness and location all have a large share of positive sentences; comments on the host and general stay are especially positive. Noise has the highest proportion of negative sentences (56.6%), followed among classified themes by bathrooms (24.0%), check-in (16.2%), value for money (13.7%) and cleanliness (11.8%). These are proportions within themes, not absolute frequencies of complaints.
 
 ```{python}
 #| label: tbl-rq2-negative-sentiment-by-rating
@@ -202,29 +203,30 @@ display(t_rq2.style.format({
 }))
 ```
 
-**Does this differ for low-rated listings ?** The share of negative sentences is more than twice as high for low-rated listings as for the others (13.4 % vs 5.8 %, @tbl-rq2-negative-sentiment-by-rating). The difference is significant for seven themes: cleanliness, bathrooms, check-in, amenities, bedrooms, host and noise (all p < 0.001, so they remain significant even when accounting for the ten tests). It is not significant for location, value for money and the stay in general. The overall difference is the most reliable result, since it depends only on the sentiment. The differences by theme should be read with more caution, especially for bedrooms, which partly contains general comments.
+**Does this differ for low-rated listings?** The pooled share of negative sentences is more than twice as high for low-rated listings as for the others (13.4% vs 5.8%, @tbl-rq2-negative-sentiment-by-rating). A rank-based difference is significant for seven themes: cleanliness, bathrooms, check-in, amenities, bedrooms, host and noise (all p < 0.001, remaining significant under a Bonferroni correction for ten theme tests). The tests for location, value for money and the general stay are not significant. The overall comparison does not depend on the theme assignments, making it less sensitive to the classification errors.
 
 The percentages describe the shares of negative sentences in each group. The Mann-Whitney tests compare the negative shares calculated per listing, avoiding treating sentences from the same listing as independent observations. Only listings discussing a given theme enter its test; the overall comparison includes sentences assigned to "other".
 
 
 ### Answer to Research Question 2
-Guests mainly praise their host, the comfort of the accommodation and its location, and mainly criticise noise, bathrooms and check-in. Low-rated listings clearly receive more criticism overall. Although the classification by theme is imperfect, this criticism mainly concerns the accommodation itself and its management, such as cleanliness, bathrooms, check-in and amenities, rather than its location or its price. Combined with RQ1, this suggests that location matters little in Geneva both for prices and for ratings.
+Guests predominantly write positive comments, especially about the host and the general stay. Noise, bathrooms and check-in have the largest negative shares among classified themes. Low-rated listings receive a higher share of negative sentences overall, and several themes relating to the accommodation and its management differ significantly between groups. We find no statistically significant difference for location or value for money, but this is not evidence that these factors do not matter for ratings.
 
 ### Limitations
 * Themes and sentiment are assigned automatically. In a manual check of 50 random sentences, the sentiment was correct for about 46, but the theme only for about 28: general comments are often assigned to bedrooms or to no theme. Each sentence receives only one theme, and about a third of the sentences do not match any theme.
 * The sentiment model was trained on tweets rather than reviews.
-* Ratings and reviews come from the same guests, so our results show which problems accompany low ratings, not what causes them.
+* Ratings and reviews come from the same guests, so our results show which problems accompany low ratings, not what causes them. Listings from the same host may also be dependent.
+* The language model is multilingual, but its performance may vary across languages; the small manual validation sample is not a formal estimate of accuracy for each language.
 
 
 ## Research Question 3 -  Which method best predicts the nightly price?
-We try to predict the (log) nightly price using the characteristics from RQ1: size (capacity, bedrooms, bathrooms), room type and location (distance to the centre and municipality). We use the same 1,220 listings as in RQ1. In a second step, we also test other sets of variables, including amenities (see under [Possible improvements](#sec-possible-improvements)).
+We predict the quoted log nightly price using the 1,220 listings and the characteristics from RQ1: size, room type and location. In a second step, we compare other feature sets including amenities (see [Possible improvements](#sec-possible-improvements)). Predictions are exponentiated and evaluated both on the log scale and on the original price scale. The target is one quoted nightly price per listing, not future realised revenue.
 
-We compare three ways of predicting the price. The first is a naive benchmark: for each listing, we take the median price of similar listings (same room type and same capacity group). The second is the linear regression from RQ1. The third is a random forest, a more flexible model that can capture non-linear effects without us having to specify them. The EDA suggests that such effects exist: for example, the price rises with capacity only up to about six guests (@fig-eda-price-by-size). Testing a flexible model therefore gives the characteristics their best chance: if even the random forest does not clearly beat the benchmark, the limit comes from the available variables rather than from the model. The settings of the random forest (such as the depth of the trees) are chosen by testing several combinations on the training data only, using 5-fold cross-validation. We also report a global median, which gives the same price to every listing, as a basic reference.
+We compare three methods: a naive benchmark (median training log price by room type and capacity group, with fallback to the room-type and then global training median), a linear regression with the RQ1 predictors and a random forest that can capture non-linear relationships. We also report the global training median as a basic reference. The train/test split uses StratifiedGroupKFold (five folds, seed 42), stratified by log-price quintile and grouped by host ID. The first fold is the test set (244 listings); the remaining 976 listings are used for training. Grouping prevents the same host from appearing in both sets. Five grouped cross-validation folds within the training set are used to tune the forest and compare candidate models by mean absolute error (MAE) of log price. This selection metric differs from the two practical adequacy criteria on the original scale.
 
-Before running the models, we set two conditions to decide whether the prediction is good enough: (1) the median error of the best model must be at most 25 % of the price, and (2) its median error in $ must be at least 20 % lower than that of the naive benchmark. The two adequacy conditions are pragmatic thresholds, not values taken from the literature, since there is no universal standard for what counts as an adequate price prediction. We chose them before running the models. A median error above 25 % of the price (for example about 40 $ on a listing at 160 $) would make the prediction of little use for comparing or setting prices, whereas a threshold as low as 10 % would be unrealistic with only size, room type and location. The 20 % gain over the naive benchmark is meant to require a clear improvement over a simple rule, and it is well above the variation of the gain between splits (standard deviation of 6.1 points, @tbl-annex-a2-split-summary). These values remain a matter of judgement, and other reasonable choices would be possible. However, the main conclusion does not depend on them: the average gain over the benchmark is only 6.8 %, so the second condition would still not be met with a more lenient threshold such as 10 % (@tbl-annex-a2-split-summary). Even with amenities, the gain of the best model according to cross-validation (the random forest) stays just below this level (@tbl-rq3-prediction-variable-subsets).
+Before running the models, we set two pragmatic adequacy conditions, not universal standards taken from the literature: (1) the median absolute percentage error (the median of each listing’s absolute error divided by its observed price) must be at most 25%; and (2) the median absolute error in CHF must be at least 20% lower than that of the naive benchmark on the same test set. The second criterion is calculated as one minus the ratio of the two median absolute errors. Both must be met, using unrounded values. An error of 25% corresponds, for example, to 40 CHF for a listing priced at 160 CHF. We chose these cutoffs before running the models to require reasonably small typical errors and a meaningful gain over a simple rule. They remain judgement calls; @tbl-annex-a2-split-summary assesses sensitivity to the split. The two adequacy thresholds remain unchanged from our original analysis.
 
 ### Prediction accuracy
-@tbl-rq3-prediction-errors shows the results on the test set. Both models make smaller errors than the naive benchmark on average, mainly because they do better on the very expensive listings. However, for a typical listing, their error in $ is about the same as that of the benchmark. The random forest is the most precise in percentage of the price, with a median error of about 23 %. The benchmark itself already performs well, because room type and capacity explain a large part of the price.
+@tbl-rq3-prediction-errors reports the held-out results. Both fitted models reduce mean absolute error in CHF relative to the benchmark (90.4 CHF), to 81.4 CHF for linear regression and 85.2 CHF for random forest. The linear regression also has the lowest median error (23.6 CHF, 17.1%), versus 33.4 CHF (24.7%) for the naive benchmark and 34.7 CHF (26.5%) for the forest. The forest has the higher test R² on the log scale (0.379 vs 0.359); this does not mean it has smaller typical absolute errors.
 
 ```{python}
 #| label: tbl-rq3-prediction-errors
@@ -481,8 +483,8 @@ def get_metrics(name, log_true, log_pred, price_true):
         'Model': name,
         'MAE (log price)': np.mean(np.abs(log_pred - log_true)),
         'R² (log price)': r2_score(log_true, log_pred),
-        'Median error ($)': np.median(abs_err),
-        'Mean error ($)': np.mean(abs_err),
+        'Median error (CHF)': np.median(abs_err),
+        'Mean error (CHF)': np.mean(abs_err),
         'Median error (%)': np.median(pct_err),
         'Within ±20 % (share)': np.mean(pct_err <= 0.20)
     }
@@ -503,8 +505,8 @@ def results_table(preds, test):
     out = pd.DataFrame(rows).set_index('Model')
 
     out['Gain vs naive (median error)'] = (
-        1 - out['Median error ($)'] /
-        out.loc['Naive benchmark', 'Median error ($)']
+        1 - out['Median error (CHF)'] /
+        out.loc['Naive benchmark', 'Median error (CHF)']
     )
 
     out['Gain vs naive (error in %)'] = (
@@ -517,6 +519,17 @@ def results_table(preds, test):
         out.loc['Global median', 'Median error (%)']
     )
 
+    out['C1: error ≤ 25%'] = np.where(
+        out['Median error (%)'] <= THRESHOLD_ERROR, 'Yes', 'No'
+    )
+    out['C2: gain ≥ 20%'] = np.where(
+        out['Gain vs naive (median error)'] >= THRESHOLD_GAIN, 'Yes', 'No'
+    )
+    out['Both met'] = np.where(
+        (out['Median error (%)'] <= THRESHOLD_ERROR)
+        & (out['Gain vs naive (median error)'] >= THRESHOLD_GAIN),
+        'Yes', 'No'
+    )
     return out
 
 
@@ -527,8 +540,8 @@ def results_table(preds, test):
 fmt = {
     'MAE (log price)': '{:.3f}',
     'R² (log price)': '{:.3f}',
-    'Median error ($)': '{:.1f}',
-    'Mean error ($)': '{:.1f}',
+    'Median error (CHF)': '{:.1f}',
+    'Mean error (CHF)': '{:.1f}',
     'Median error (%)': '{:.1%}',
     'Within ±20 % (share)': '{:.1%}',
     'Gain vs naive (median error)': '{:.1%}',
@@ -542,11 +555,11 @@ display(t6.style.format(fmt))
 
 ```
 
-**Is the prediction good enough?** The best model according to cross-validation is the random forest. It meets the first condition (an error of 23 %, below 25 %), but not the second: its median error in $ is not lower than that of the benchmark. According to our criteria, the prediction is therefore not good enough.
+**Is the prediction good enough?** According to grouped training cross-validation, the random forest is the selected initial model (mean log-price MAE 0.304 vs 0.319 for linear regression; see @tbl-rq3-training-cv). On the test set, it fails both criteria: its median percentage error is 26.5% and its median absolute error in CHF is 4.1% higher than the naive benchmark (a −4.1% gain). In contrast, linear regression meets both conditions on this test set (17.1% median percentage error and 29.3% gain). Thus a tested method satisfies the thresholds here, but the model selected by training MAE does not. Selecting the linear model after observing the test results would require confirmation on new data.
 
-**Random forest or linear regression?** On the test set, the two models make almost the same errors, and the difference between them is not significant (its 95 % confidence interval contains zero). Because the test set is small, we repeated the whole evaluation with 10 different splits (@tbl-annex-a2-splits). The random forest does slightly better in 7 splits out of 10, but the difference is always small, and both conditions are met in only 1 split out of 10.
+**Random forest or linear regression?** The linear regression has a lower test log-MAE (0.301 vs 0.320). The host-cluster bootstrap 95% confidence interval for the mean difference in absolute log errors (linear minus forest) is approximately [−0.037, 0.013], so it does not establish a statistically significant difference by this metric. In ten further grouped splits, linear regression has lower log-MAE than the forest in all ten. The method with the lowest median percentage error on each test split is also linear regression every time; both criteria are met in four of ten splits. The average gain is approximately 20.0% with a standard deviation of 8.5 percentage points (@tbl-annex-a2-splits and @tbl-annex-a2-split-summary). These are exploratory sensitivity results, not ten independent validations: the forest settings are reused from the main split and the best method is chosen after seeing each test set.
 
-**Without extreme prices.** When we remove the 1 % most expensive listings, the three methods give almost the same results (@tbl-rq3-prediction-robustness-extreme-prices). This confirms that the models mainly improve the prediction of very expensive listings. For ordinary listings, room type and capacity already contain most of the useful information.
+**Without extreme prices.** After excluding the most expensive 1%, both fitted models meet the two criteria on the newly formed test set: linear regression has a 20.5% median percentage error and a 23.2% gain; the forest has 21.8% and approximately 25%, respectively (@tbl-rq3-prediction-robustness-extreme-prices). The mean errors in CHF also fall for all methods. This is a sensitivity analysis for a restricted price range, not a comparison on identical test listings; the change in performance cannot be attributed solely to the removal of outliers.
 
 ```{python}
 #| label: tbl-rq3-prediction-robustness-extreme-prices
@@ -638,7 +651,10 @@ for s in range(10):
         'MAE forest': t_s.loc['Random forest', 'MAE (log price)'],
         'Best model': best_s,
         'Median error (%) best': t_s.loc[best_s, 'Median error (%)'],
-        'Gain vs naive best': t_s.loc[best_s, 'Gain vs naive (median error)']
+        'Gain vs naive best': t_s.loc[best_s, 'Gain vs naive (median error)'],
+        'Test listings': len(te),
+        'Linear: both met': t_s.loc['Linear regression', 'Both met'],
+        'Forest: both met': t_s.loc['Random forest', 'Both met']
     })
 
 t_splits = pd.DataFrame(rows).set_index('Split')
@@ -704,7 +720,20 @@ display(t7.style.format(fmt))
 
 ```
 
-**Where do the models make mistakes?** @fig-rq3-predicted-vs-observed compares predicted and actual prices. For most listings, the points are spread around the diagonal, but the most expensive listings are strongly underestimated by both models. Errors are larger for private rooms (in % of the price) and for very large listings, but some groups contain only a few listings (@tbl-annex-a3-errors-by-segment). The largest errors mostly concern expensive entire homes (@tbl-annex-a4-largest-errors).
+```{python}
+#| code-fold: true
+# Report the existing CV and paired bootstrap results, without refitting.
+display(Markdown(
+    f"**Main split:** {len(train):,} training listings, {len(test):,} test listings; "
+    f"{len(set(train['host_id']) & set(test['host_id']))} overlapping host IDs.  \n"
+    f"**Training CV-selected model:** {best}; both criteria met: {'Yes' if adequate else 'No'}.  \n"
+    f"**Paired difference in log-MAE (linear − forest):** {diff_mean:.3f}; "
+    f"95% host-bootstrap CI [{ci_low:.3f}, {ci_high:.3f}].  \n"
+    f"**Restricted-sample test size:** {len(test_sans):,} listings."
+))
+```
+
+**Where do the models make mistakes?** @fig-rq3-predicted-vs-observed compares predicted and observed log prices. Both models substantially underestimate several of the most expensive listings. For the forest, the median percentage error is 26.6% for entire homes and 24.8% for private rooms, and 51.1% among listings with capacity of seven or more (only three observations) (@tbl-annex-a3-errors-by-segment). All ten largest forest errors in CHF concern entire homes, including both under- and overestimates (@tbl-annex-a4-largest-errors).
 
 ```{python}
 #| label: fig-rq3-predicted-vs-observed
@@ -718,15 +747,15 @@ for ax, name in zip(axes, ['Linear regression', 'Random forest']):
     ax.scatter(y_test, preds[name], alpha=0.4, s=14, color='#4C72B0')
     ax.plot(lims, lims, color='black', linestyle='--', label='Perfect prediction')
     ax.set_title(name)
-    ax.set_xlabel('Observed log(price in $)')
-    ax.set_ylabel('Predicted log(price in $)')
+    ax.set_xlabel('Observed log(price in CHF)')
+    ax.set_ylabel('Predicted log(price in CHF)')
     ax.legend()
 fig.suptitle('Predicted vs observed log price (test set)')
 plt.tight_layout()
 plt.show()
 ```
 
-**Which characteristics matter most?** To find out which characteristics the models rely on, we shuffle one group of variables at a time and measure how much the error increases (@fig-rq3-permutation-importance, details in @tbl-annex-a5-family-importance and @tbl-annex-a5-variable-importance). The ranking is the same for both models and the same as in RQ1: size matters most, then room type, then location. The random forest also shows that the price rises with capacity up to about six guests and then stays stable (@fig-annex-a6-partial-dependence). However, taking these non-linear effects into account does not clearly improve the predictions.
+**Which characteristics matter most?** We shuffle one family of predictors at a time on the test set and measure the increase in MAE of log price (@fig-rq3-permutation-importance; @tbl-annex-a5-family-importance and @tbl-annex-a5-variable-importance). Both models rely most on size, then room type, then location, echoing RQ1. The forest’s partial dependence on capacity rises up to about six guests and then levels off (@fig-annex-a6-partial-dependence). This describes the model’s prediction function, not a causal effect. Non-linear flexibility does not yield better typical test errors here.
 
 ```{python}
 #| label: fig-rq3-permutation-importance
@@ -777,11 +806,11 @@ Can a different set of variables improve the prediction? Our initial model uses 
 
 * **Subset 3**: subset 2 + amenities. It adds the number of amenities and six selected amenities (see [Data section](#sec-data)), which previous studies identify as a price determinant [@chang2021price].
 
-As for the initial model, each subset is estimated on the training set, the random forest is tuned by cross-validation, and the subsets are compared on the training data before looking at the test set.
+Each subset uses the same training and test listings as the initial model. The forest is tuned within the training sample and validation MAE is computed for both methods. The test set is used for the reported predictive errors and adequacy checks, not for tuning.
 
-Results. With subset 1, both models perform about as well as the naive benchmark. This is expected, since the benchmark already uses room type and capacity: size and room type alone are not enough to beat a simple rule. Adding the distance to the centre (subset 2) clearly reduces the error, especially for the random forest. Adding the municipality on top of it, as in our initial model, brings nothing, probably because most municipalities contain only a few listings and the distance already captures location. Amenities (subset 3) give the lowest error for both models, in line with @chang2021price. 
+**Results.** @tbl-rq3-prediction-variable-subsets shows that all four linear specifications satisfy both thresholds on the main test set, while none of the four forest specifications does. The linear model with size and room type alone meets the criteria (17.3% error; 22.0% gain). Adding distance (subset 2) reduces log-MAE slightly (0.310 to 0.298) and increases the gain to 25.6%, but its median percentage error increases slightly. Adding municipality (initial model) yields the lowest median price error (17.1%) and highest gain (29.3%).
 
-However, the improvement remains modest. On the test set, the best model according to cross-validation, the random forest with amenities, still meets only the first condition, and its gain over the benchmark stays well below our 20 % threshold (@tbl-rq3-prediction-variable-subsets). With amenities, the linear regression and the random forest perform very similarly. Our conclusion is therefore unchanged: the prediction is not good enough according to our criteria.
+Adding amenities to subset 2 (subset 3) does not improve held-out errors: the linear model still passes (20.0% error; 22.5% gain), but the forest has a 28.8% median percentage error and a −22.8% gain. On training cross-validation, the forest with amenities has the lowest log-MAE (0.293), as @tbl-rq3-training-cv shows; however, it fails both practical criteria on the test set. This is a difference between validation and held-out performance, not evidence that amenities are irrelevant in general. The original thresholds are met by the linear models on this split, but the CV-selected forest does not meet them.
 
 ```{python}
 #| label: tbl-rq3-prediction-variable-subsets
@@ -815,7 +844,7 @@ preds_sub = {
 
 # Store cross-validation results
 cv_rows = [{
-    'Subset': 'Initial model (Table 8)',
+    'Subset': 'Initial model',
     'CV MAE linear (log price)': cv_mae['Linear regression'],
     'CV MAE forest (log price)': cv_mae['Random forest']
 }]
@@ -875,31 +904,35 @@ display(t_sub.style.format(fmt))
 
 ```
 
+```{python}
+#| label: tbl-rq3-training-cv
+#| tbl-cap: "Mean training cross-validation MAE (log price) for the initial model and alternative feature sets"
+#| code-fold: true
+# Reuse the scores calculated during model fitting; no additional fitting.
+cv_comparison = pd.DataFrame(cv_rows).set_index('Subset')
+display(cv_comparison.style.format('{:.3f}').highlight_min(axis=None, color='lightsteelblue'))
+```
+
 ### Answer to Research Question 3
-We first tried to predict prices with the same characteristics as in RQ1, using a linear regression and a random forest, and compared them with a simple benchmark based on room type and capacity. Both models reduce large errors, mainly on very expensive listings, but for a typical listing they do not predict better than the benchmark. According to the two conditions we set in advance, the prediction is therefore not good enough, and the random forest does not clearly beat the linear regression. Since the problem did not seem to come from the model, we then tested whether a different set of variables could improve the prediction. Size and room type alone do no better than the benchmark, which is expected since the benchmark already uses this information. Adding the distance to the centre helps, while the municipality adds nothing once distance is known. Finally, adding amenities gives the best results for both models, in line with previous studies, but the gain is still too small to meet our second condition. Our answer is therefore that no method clearly predicts best. The linear regression and the random forest give similar results. With the characteristics of RQ1, neither does better than the simple benchmark for a typical listing. With the distance to the centre and amenities, both do about 10 % better, but this remains below our 20 % threshold. Size and room type already contain most of what can be predicted. To predict prices better, we would need information that is not in our data, such as the quality of the listing or its photos.
+The answer depends on the evaluation criterion. The random forest with amenities has the lowest training cross-validation log-MAE but fails both practical adequacy criteria on the held-out test set. Linear regression performs best in terms of typical held-out price errors: with the full RQ1 predictors, its 17.1% median percentage error and 29.3% gain over the naive benchmark satisfy both pre-specified criteria. It also outperforms the forest in log-MAE in all ten additional grouped splits, although adequacy is reached in only four of those ten for the test-selected best method. All four linear specifications meet both criteria on the main test set, but adding amenities does not improve test performance. The restricted-price sensitivity analysis shows that both models can satisfy the conditions when the most expensive 1% are excluded. Overall, linear regression is the most promising candidate for typical-price predictions, but its adequacy is not consistently demonstrated across splits and must be confirmed on fresh data. We cannot conclude that either method reliably meets both thresholds for the full market.
 
 ### Limitations 
-* The test set is small (173 listings), and the results vary from one split to another; the comparison of the subsets relies on a single split.
-* The gain of the models is concentrated on very expensive listings.
+* The main test set contains 244 listings and host composition varies considerably between grouped splits. The subset comparison uses one held-out split and the ten further splits reuse the forest’s main-split hyperparameters; these are sensitivity checks rather than independent external validations.
+* Several very expensive listings are substantially underestimated; performance for these listings is uncertain. Removing the top 1% changes both the sample and the split, so results are conditional on a restricted market.
 * Subset 1 was defined from the significant variables of RQ1, estimated on all listings including the test set, so the test set was not completely independent from this choice.
-* Only six amenities were tested. Interaction terms, other models (such as gradient boosting) and review themes were not included.
+* The amenity specification includes the total count and six indicators. Interaction terms, other models (such as gradient boosting), images and review themes were not tested.
+* Back-transforming log predictions with exp gives a price-scale point prediction, not an unbiased estimate of the conditional mean price. The practical criteria use absolute errors rather than targeting mean revenue.
 
 
-# Findings and Discussion
 
-Provide your results or observations from applying statistical methods, then **discuss them thoroughly** in the context of your research questions and project goals.
+# Findings and Discussion {#sec-discussion}
 
-::: {.callout-tip}
-## Structure Your Discussion
+Our findings address the three research questions jointly but distinguish descriptive associations, review sentiment and out-of-sample prediction.
 
-A good discussion:
+**Prices (RQ1).** Size explains the largest share of the variation in log quoted nightly prices, followed by accommodation type; location explains relatively little on its own (@tbl-rq1-explained-variance). This is consistent with the importance of size in other European cities [@gyodi2021prices]. Distance to Cornavin is nevertheless negatively associated with prices in the full model (@tbl-rq1-full-model-effects). The relatively weak location relationship may reflect the compact geography of Geneva or our limited measures of location. Previous work also finds that location relationships vary with the setting and measurement [@perezsanchez2018price]. Approximately half of log-price variation remains unexplained.
 
-1. **States the finding** clearly (reference tables/figures)
-2. **Interprets the result** (what does it mean?)
-3. **Connects to research questions** (how does it answer your questions?)
-4. **Relates to domain knowledge** (does it align with theory or prior research?)
-5. **Acknowledges limitations** (what are the caveats?)
-6. **Suggests implications** (what should we do with this information?)
+**Reviews (RQ2).** Guests generally write positive comments, while lower-rated accommodation receives a substantially larger share of negative sentences. Several themes concerning the accommodation and its management differ between the rating groups (@tbl-rq2-negative-sentiment-by-rating). The absence of a significant difference for location and value for money should not be interpreted as proof of no relationship. The weak correlation of ratings with price, together with their concentration near the maximum (also observed in [@zervas2021reputation]), suggests reputation provides limited differentiation in this sample. Theme classification remains less reliable than the sentiment classification.
 
-**Example**: "Our regression analysis shows that experience significantly predicts performance (β = 0.01, p < 0.001), supporting our hypothesis that skill develops over time. This aligns with learning curve theory in organizational psychology and suggests that training programs should emphasize sustained practice. However, the wide confidence interval (95% CI: [0.005, 0.015]) indicates substantial individual variation, meaning experience alone cannot guarantee high performance."
-:::
+**Prediction (RQ3).** Our held-out results contrast with the advantage of random forests described in [@chang2021price]. Linear regression meets both pre-defined criteria on the main test set, whereas the forest selected on training cross-validation does not (@tbl-rq3-prediction-errors). Adding amenity indicators improves the training CV result but not the held-out results (@tbl-rq3-training-cv; @tbl-rq3-prediction-variable-subsets). The ten-split exercise shows that adequacy varies with the train/test allocation (@tbl-annex-a2-splits). These findings favour linear regression as a simple candidate for further validation, rather than demonstrating a consistently adequate price prediction method.
+
+**Practical implications.** Guests and hosts may use prices of comparable listings as a starting point when assessing nightly quotes. The predictive model is not a guarantee of a fair price or realised demand, particularly for unusual listings. Cleanliness, bathrooms, check-in and amenities are promising topics for hosts to examine in guest feedback; improving these features may be worthwhile, but the study does not estimate the causal effect of such changes on ratings.
