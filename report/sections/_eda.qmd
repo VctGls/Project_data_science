@@ -322,7 +322,7 @@ plt.show()
 
 We use Spearman correlations, which rely on the ranking of listings and are therefore robust to extreme prices. @fig-eda-spearman-correlations shows that the size of the accommodation is the characteristic most strongly related to the price: capacity has the highest correlation (0.60), followed by the number of beds (0.44), bedrooms (0.38) and bathrooms (0.21).
 
-By contrast, reputation and host characteristics are only weakly related to the price: the correlations with the review scores range from −0.02 (value score) to 0.17 (location score), and those with the host’s experience (0.10) and the number of reviews (−0.08) are close to zero. A likely explanation is that Airbnb ratings are known to be inflated and concentrated at the top of the scale [@zervas2021reputation], so they distinguish little between listings.
+By contrast, reputation and host characteristics are only weakly related to the price: the correlations with the review scores range from −0.02 (value score) to 0.16 (location score), and those with the host’s experience (0.10) and the number of reviews (−0.08) are close to zero. A likely explanation is that Airbnb ratings are known to be inflated and concentrated at the top of the scale [@zervas2021reputation], so they distinguish little between listings.
 
 The price per person behaves differently: it is negatively correlated with capacity (−0.36). Larger accommodations cost more in total but less per guest, possibly reflecting economies of scale for groups and families who share the kitchen, living room and bathrooms.
 
