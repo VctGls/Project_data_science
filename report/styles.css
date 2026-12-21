@@ -17,3 +17,9 @@
     text-align: justify;
     text-align-last: left;
 }
+
+/* Justify abstract text */
+.abstract,
+.abstract p {
+    text-align: justify;
+}

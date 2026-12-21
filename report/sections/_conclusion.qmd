@@ -10,19 +10,29 @@ From a predictive perspective, linear regression achieves promising results, sat
 ## Limitations
 
 Several limitations should be considered when interpreting these findings:
+
 - Temporal coverage and selection bias: Our dataset provides only one quoted price per listing, collected within a limited period. Restricting the analysis to simulated stays ending in March or April improves comparability but may exclude properties with different availability or demand characteristics. Consequently, seasonal price fluctuations cannot be assessed.
+
 - Limited explanatory variables: Important characteristics, such as accommodation quality, interior design, views and proximity to specific points of interest, are not fully captured by our models. Their omission may partly explain the remaining unexplained variation in prices.
+
 - Accuracy of text analysis: Although multilingual models allow us to retain reviews written in different languages, the automatic classification of themes and sentiments is imperfect. In particular, overlapping themes and classification errors limit the precision of theme-specific conclusions.
+
 - Predictive robustness: Despite separating listings by host during the train/test split, predictive performance remains sensitive to the composition of the test set and the presence of extremely expensive listings. Meeting the adequacy criteria on one test set does not guarantee comparable performance on unseen data.
+
 - Causality and generalisability: Our analysis identifies statistical associations rather than causal relationships. Moreover, Geneva's specific geographical and economic characteristics limit the extent to which our findings can be generalised to other Airbnb markets.
 
 
 ## Future Work
 
 Future research could extend this analysis in several directions:
+
 - Collect longitudinal pricing data: Record nightly prices for the same listings at regular intervals throughout an entire year to measure seasonal fluctuations and assess the influence of major events, holidays and booking periods.
+
 - Improve geographical information: Incorporate distances to tourist attractions, international organisations, the airport and public transport stations. Spatial regression models could also account for potential geographical dependence between nearby listings.
+
 - Include additional accommodation characteristics: Extract information from listing photographs and descriptions to capture qualitative attributes such as interior design, perceived comfort and overall accommodation quality.
+
 - Refine review analysis: Manually annotate a larger, multilingual sample of review sentences to assess and improve theme classification. Listing-level sentiment and theme indicators could then be tested as additional predictors of nightly prices.
+
 - Strengthen predictive validation: Apply alternative methods, such as gradient boosting, and compare them through nested cross-validation grouped by host. Testing the final selected model on a newly collected dataset would provide a more reliable assessment of its generalisability.
 
